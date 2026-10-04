@@ -49,10 +49,14 @@ class Service:
         self.stats = dict(connections=0, accepted_moves=0, max_room_players=0)
 
     async def send(self, player, data):
+        if player.ws.closed:
+            return
         try:
             await asyncio.wait_for(player.ws.send_json(data), timeout=1)
-        except (ConnectionError, RuntimeError, TimeoutError):
-            LOG.warning("Closing unavailable or slow WebSocket for player %s", player.id)
+        except TimeoutError:
+            LOG.warning("Closing slow WebSocket for player %s", player.id)
+            await player.ws.close()
+        except (ConnectionError, RuntimeError):
             await player.ws.close()
 
     async def broadcast(self, room, data):
@@ -79,13 +83,15 @@ class Service:
         if not room:
             return
         room.players.pop(player.id, None)
+        had_voice = bool(player.voice)
         player.room, player.voice = "", 0
         if not room.players:
             self.rooms.pop(room.code, None)
         else:
             if room.owner == player.id:
                 room.owner = next(iter(room.players))
-            await self.broadcast(room, dict(type="voice_left", id=player.id))
+            if had_voice:
+                await self.broadcast(room, dict(type="voice_left", id=player.id))
             room.state_dirty = True
 
     async def join(self, player, room):

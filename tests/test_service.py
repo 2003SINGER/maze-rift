@@ -149,6 +149,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("host", (await receive_type(b, "error"))["message"])
         for ws in (a, b):
             await ws.send_json(dict(type="ready"))
+        # Cross-connection writes have no global ordering. Start only after the
+        # server has observed both ready messages, just like a real lobby host.
+        while not all(p["ready"] for p in (await receive_type(a, "state"))["players"]):
+            pass
         await a.send_json(dict(type="start"))
         while (await receive_type(a, "state"))["phase"] != "running":
             pass
