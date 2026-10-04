@@ -33,6 +33,8 @@
 
 实际打开页面，检查默认大厅、算法工坊；点击 BFS 演示得到 230 格扩展、32 步路径，可调速、暂停。截图是运行中的真实页面，保存在 `screenshots/`。
 
+最终服务版本另验收 5×5 / seed 42 / 20% 环路地图：回溯展示 2 条简单路径、最短/最长均 6 步，点击“下一条路径”从 1/2 切到 2/2，统计与路径选择可见。
+
 实际创建房间、准备、开始并观察倒计时；键盘 ArrowDown 后服务端状态从 0 步变为 1 步、剩余距离减少 1 格；300 秒超时结束与再赛按钮正常。390px iframe 实际布局检查 clientWidth=scrollWidth=390，无横向溢出；点击触屏“下”按钮后步数从 0 变为 1，剩余距离从 38 变为 37 格，离开房间回到大厅。退出未启用语音的房间不会再发送多余的 voice_leave 请求。
 
 语音使用两个真实浏览器标签页和零音量合成 AudioContext 音轨。初次直连的 mDNS host ICE 一直处于 checking；使用本机测试 STUN 获取 loopback srflx 候选后，两端 connectionState 和 iceConnectionState 均为 connected，并实际收发约 1900+ RTP 音频包。成功截图 `screenshots/voice-test.jpg`。这证明 SDP/ICE/PeerConnection/音轨/RTP 链路实际连通，不只是信令转发。

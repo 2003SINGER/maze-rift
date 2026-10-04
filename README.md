@@ -11,12 +11,14 @@
 需要 **CMake ≥ 3.20、C++17 编译器、Python ≥ 3.12**。前端没有构建步骤。
 
 ```bash
-git clone https://github.com/2003SINGER/maze-rift.git
+git clone --branch codex/final-audit https://github.com/2003SINGER/maze-rift.git
 cd maze-rift
 bash scripts/run.sh
 ```
 
 打开 **http://127.0.0.1:8765**。创建房间 → 准备 → 开始比赛，用 **WASD / 方向键** 移动；触屏设备使用方向按钮。一个人也可以开赛。复制邀请链接，朋友输入房间码即可加入。
+
+首版完善和最终验收位于 `codex/final-audit` 分支；合并默认分支需仓库所有者确认，因此上面的克隆命令明确选择可交付版本。
 
 Windows 推荐在 WSL2 中使用相同命令。运行时终端按 **Ctrl+C** 停止服务。VS Code 请直接打开本项目目录，选择任务“Maze Rift: 运行游戏”；它使用独立 `.vscode` 配置。
 
