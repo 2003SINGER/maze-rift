@@ -37,6 +37,7 @@ class Room:
         self.race_id = ""
         self.distance = self.distances()
         self.revision = 0
+        self.state_dirty = True
 
     def distances(self):
         """One multi-source BFS ranks everybody by distance to the nearest exit.

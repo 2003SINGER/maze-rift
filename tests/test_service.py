@@ -1,11 +1,12 @@
 import asyncio
+import contextlib
 import tempfile
 import unittest
 from pathlib import Path
 
 from aiohttp import ClientSession, web
 
-from server.app import create_app
+from server.app import Service, create_app
 from server.game import Player, Room
 from server.native import Core
 from server.storage import Storage
@@ -88,6 +89,37 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         await ws.send_json(dict(type="hello", name=name))
         welcome = await receive_type(ws, "welcome")
         return ws, welcome["id"]
+
+    async def test_ready_burst_coalesces_state_broadcast(self):
+        """100 ready intentions produce one snapshot, not 10,000 frames."""
+        service = Service(Path(self.tmp.name) / "burst.sqlite")
+        room = Room("BURST", "0", service.core.parse("S0E"), {})
+        service.rooms[room.code] = room
+        for i in range(100):
+            p = Player(str(i), str(i), None, room=room.code)
+            room.players[p.id] = p
+        emitted, sent = asyncio.Event(), []
+
+        async def capture(target, data):
+            sent.append(data)
+            emitted.set()
+
+        service.broadcast = capture
+        await asyncio.gather(
+            *(service.dispatch(p, dict(type="ready")) for p in room.players.values())
+        )
+        self.assertEqual(sent, [])
+        task = asyncio.create_task(service.ticker())
+        try:
+            await asyncio.wait_for(emitted.wait(), timeout=1)
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(len(sent[0]["players"]), 100)
+            self.assertTrue(all(p["ready"] for p in sent[0]["players"]))
+            self.assertFalse(room.state_dirty)
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
     async def test_lab_and_bad_inputs(self):
         for body in [
