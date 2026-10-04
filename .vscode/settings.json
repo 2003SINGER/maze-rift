@@ -1,0 +1,9 @@
+{
+  "cmake.buildDirectory": "${workspaceFolder}/build",
+  "cmake.useCMakePresets": "never",
+  "clangd.arguments": ["--compile-commands-dir=build"],
+  "editor.inlineSuggest.enabled": false,
+  "editor.wordBasedSuggestions": "off",
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python"
+}

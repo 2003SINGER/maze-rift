@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Maze Rift: 运行游戏",
+      "type": "shell",
+      "command": "bash scripts/run.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Maze Rift: 编译 C++",
+      "type": "shell",
+      "command": "cmake -S . -B build && cmake --build build",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Maze Rift: 验收",
+      "type": "shell",
+      "command": "cmake --build build && ctest --test-dir build --output-on-failure && .venv/bin/python -m unittest discover -s tests -p 'test_*.py'",
+      "problemMatcher": []
+    }
+  ]
+}

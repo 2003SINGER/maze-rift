@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#10191f" />
+    <title>Maze Rift · 迷宫裂隙</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Maze Rift 首页"
+        ><span class="mark">↳</span
+        ><span
+          >MAZE<span class="brand-light"> RIFT</span
+          ><small>迷宫裂隙</small></span
+        ></a
+      >
+      <nav aria-label="模式">
+        <button id="race-tab" class="nav active">竞速场<span>01</span></button
+        ><button id="lab-tab" class="nav">算法工坊<span>02</span></button>
+      </nav>
+      <span id="connection" class="connection">连接中</span>
+    </header>
+    <main>
+      <section class="heading">
+        <div>
+          <p class="eyebrow" id="eyebrow">FIND YOUR WAY. TOGETHER.</p>
+          <h1 id="heading">每个转角，都有可能。</h1>
+          <p id="subtitle">
+            走出迷宫，也走在朋友前面。随机地图，同一起点，公平竞速。
+          </p>
+        </div>
+        <div class="heading-number">↗<span>探索 / 竞速 / 算法</span></div>
+      </section>
+      <div class="workspace">
+        <aside class="panel setup" id="race-setup">
+          <div class="panel-title">
+            <span>进入裂隙</span><small>LOBBY</small>
+          </div>
+          <label for="nickname">你的名字</label>
+          <div class="input-action">
+            <input
+              id="nickname"
+              maxlength="20"
+              placeholder="取一个名字"
+            /><button id="rename" class="icon-button" title="保存名字">
+              ↵
+            </button>
+          </div>
+          <label for="difficulty">地图规模</label
+          ><select id="difficulty">
+            <option value="15">轻装出发 · 15 × 15</option>
+            <option value="21" selected>标准探索 · 21 × 21</option>
+            <option value="31">深处回响 · 31 × 31</option>
+            <option value="41">迷宫深潜 · 41 × 41</option>
+          </select>
+          <label class="check"
+            ><input id="private-room" type="checkbox" />仅通过房间码加入</label
+          >
+          <button id="create-room" class="button primary wide">
+            创建房间 <span>↗</span>
+          </button>
+          <button id="match" class="button wide">快速匹配</button>
+          <div class="divider"><span>或与朋友一起</span></div>
+          <label for="room-code">六位房间码</label>
+          <div class="input-action">
+            <input
+              id="room-code"
+              maxlength="6"
+              placeholder="例如 A2F9C1"
+            /><button id="join-room" class="icon-button" title="加入房间">
+              →
+            </button>
+          </div>
+          <div class="panel-title small-title">
+            <span>开放房间</span
+            ><button id="refresh" class="text-button">刷新</button>
+          </div>
+          <div id="rooms" class="rooms">
+            <p class="muted">暂时没有房间，创建第一场。</p>
+          </div>
+          <p class="footnote">每房间最多 100 人。比赛开始后加入会进入观战。</p>
+        </aside>
+        <aside class="panel setup hidden" id="lab-setup">
+          <div class="panel-title">
+            <span>构造与求解</span><small>WORKSHOP</small>
+          </div>
+          <div class="two-fields">
+            <div>
+              <label for="lab-rows">行数</label
+              ><input
+                id="lab-rows"
+                type="number"
+                value="21"
+                min="5"
+                max="61"
+                step="2"
+              />
+            </div>
+            <div>
+              <label for="lab-cols">列数</label
+              ><input
+                id="lab-cols"
+                type="number"
+                value="31"
+                min="5"
+                max="61"
+                step="2"
+              />
+            </div>
+          </div>
+          <label for="seed">随机种子</label
+          ><input id="seed" type="number" value="42" min="0" max="4294967295" />
+          <div class="two-fields">
+            <div>
+              <label for="gates">出入口对数</label
+              ><select id="gates">
+                <option>1</option>
+                <option>2</option>
+                <option>3</option>
+                <option>4</option>
+              </select>
+            </div>
+            <div>
+              <label for="braid">环路比例</label
+              ><select id="braid">
+                <option value="0">无环 · 树</option>
+                <option value="8" selected>8% · 少量</option>
+                <option value="20">20% · 丰富</option>
+              </select>
+            </div>
+          </div>
+          <button id="generate" class="button primary wide">
+            生成迷宫 <span>↻</span>
+          </button>
+          <div class="two-fields">
+            <div>
+              <label for="start-gate">入口</label
+              ><select id="start-gate"></select>
+            </div>
+            <div>
+              <label for="end-gate">出口</label
+              ><select id="end-gate"></select>
+            </div>
+          </div>
+          <label for="algorithm">搜索算法</label
+          ><select id="algorithm">
+            <option value="bfs">BFS · 最短路径</option>
+            <option value="dfs">DFS · 深度探索</option>
+            <option value="astar">A* · 启发式最短路径</option>
+            <option value="all">回溯 · 枚举简单路径</option>
+          </select>
+          <button id="solve" class="button wide">
+            演示搜索 <span>▷</span>
+          </button>
+          <label for="speed"
+            >动画速度 <span id="speed-label">40 格 / 秒</span></label
+          ><input id="speed" type="range" min="5" max="200" value="40" />
+          <div class="two-fields">
+            <button id="edit" class="button">编辑墙壁</button
+            ><button id="export" class="button">导出地图</button>
+          </div>
+          <label for="maze-file" class="file-button"
+            >↑ 导入 .txt 迷宫<input
+              id="maze-file"
+              type="file"
+              accept=".txt,text/plain"
+          /></label>
+          <p class="footnote">
+            0 通路 / 1 墙壁 / S 入口 / E 出口。编辑时点击墙壁切换；Shift
+            点击设入口，Alt 点击设出口。
+          </p>
+        </aside>
+        <section class="arena panel">
+          <div class="arena-bar">
+            <div>
+              <span id="arena-title">等待探索者</span
+              ><span id="room-label" class="chip">SEED 42</span>
+            </div>
+            <div class="arena-actions">
+              <button id="copy-room" class="text-button hidden">复制邀请</button
+              ><button id="leave-room" class="text-button hidden">离开</button
+              ><button id="pause" class="text-button hidden">暂停</button>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="maze" aria-label="迷宫地图" tabindex="0"></canvas>
+            <div id="overlay" class="overlay">
+              <div class="overlay-card">
+                <p class="eyebrow">THE WAY IS YOURS</p>
+                <h2>准备好迷路了吗？</h2>
+                <p>
+                  创建房间开始单人探索，<br />或者邀请朋友，看看谁先找到出口。
+                </p>
+                <button id="hero-play" class="button primary">
+                  开始探索 ↗
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="arena-footer">
+            <div class="legend">
+              <span><i class="dot gold"></i>你 / 入口</span
+              ><span><i class="dot mint"></i>出口</span
+              ><span><i class="dot violet"></i>探索轨迹</span>
+            </div>
+            <span id="map-caption">随机 DFS 生成 · 每场一张新地图</span>
+          </div>
+          <div class="controls">
+            <span
+              ><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd
+              ><kbd>D</kbd> 或方向键移动</span
+            >
+            <div id="race-controls">
+              <button id="ready" class="button compact" disabled>准备</button
+              ><button id="start" class="button primary compact" disabled>
+                开始比赛
+              </button>
+            </div>
+            <div id="path-controls" class="hidden">
+              <button id="path-prev" class="icon-button" title="上一条路径">
+                ←</button
+              ><span id="path-index">路径 0 / 0</span
+              ><button id="path-next" class="icon-button" title="下一条路径">
+                →
+              </button>
+            </div>
+          </div>
+          <div class="dpad" aria-label="触屏方向控制">
+            <button data-direction="up" aria-label="上">↑</button>
+            <div>
+              <button data-direction="left" aria-label="左">←</button
+              ><button data-direction="down" aria-label="下">↓</button
+              ><button data-direction="right" aria-label="右">→</button>
+            </div>
+          </div>
+        </section>
+        <aside class="right-column">
+          <section class="panel telemetry">
+            <div class="panel-title">
+              <span id="stats-heading">这一场</span
+              ><small id="phase">STANDBY</small>
+            </div>
+            <div class="timer" id="timer">00:00<span>.00</span></div>
+            <div class="stats">
+              <div>
+                <strong id="steps">0</strong
+                ><span id="steps-label">移动步数</span>
+              </div>
+              <div>
+                <strong id="rank">—</strong
+                ><span id="rank-label">当前名次</span>
+              </div>
+            </div>
+            <div class="note" id="status-note">
+              找到薄荷色出口。你只需要勇敢向前。
+            </div>
+          </section>
+          <section class="panel ranking" id="ranking-panel">
+            <div class="panel-title">
+              <span>同场探索者</span><small id="player-count">0 / 100</small>
+            </div>
+            <div id="players"><p class="muted">一个人探索也很有趣。</p></div>
+          </section>
+          <section class="panel analysis hidden" id="analysis-panel">
+            <div class="panel-title">
+              <span>算法观察</span><small>INSIGHTS</small>
+            </div>
+            <p id="analysis-text">
+              BFS
+              使用队列逐层扩展，在无权图中保证最短路径。试试生成一张带环的迷宫，再比较
+              DFS 与 BFS。
+            </p>
+            <dl id="analysis-data"></dl>
+          </section>
+          <section class="panel social" id="social-panel">
+            <div class="panel-title">
+              <span>队伍频道</span><small>COMMS</small>
+            </div>
+            <div class="voice-row">
+              <select id="voice-channel" aria-label="语音小队">
+                <option value="1">语音小队 1</option>
+                <option value="2">语音小队 2</option>
+                <option value="3">语音小队 3</option>
+                <option value="4">语音小队 4</option></select
+              ><button id="voice" class="button compact" disabled>
+                加入语音
+              </button>
+            </div>
+            <p class="footnote" id="voice-note">
+              语音需麦克风权限；每小队最多 8 人。
+            </p>
+            <div id="chat-log" class="chat-log" aria-live="polite">
+              <p class="muted">和朋友聊两句。</p>
+            </div>
+            <form id="chat-form" class="input-action">
+              <input
+                id="chat-input"
+                maxlength="200"
+                placeholder="按 Enter 发送"
+                aria-label="聊天消息"
+              /><button class="icon-button" title="发送">↗</button>
+            </form>
+          </section>
+        </aside>
+      </div>
+      <section class="bottom-strip">
+        <span><i class="dot mint"></i> C++ 算法驱动</span
+        ><span>随机地图 · 服务端判定 · 实时竞速</span
+        ><button id="records" class="text-button">查看历史榜单 ↗</button>
+      </section>
+    </main>
+    <dialog id="leaderboard">
+      <div class="panel-title">
+        <span>探索者榜单</span
+        ><button id="close-records" class="text-button">关闭 ×</button>
+      </div>
+      <div id="records-list"></div>
+    </dialog>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

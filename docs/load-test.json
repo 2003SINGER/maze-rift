@@ -1,0 +1,16 @@
+{
+  "players": 100,
+  "finished": 100,
+  "persisted_results": 100,
+  "maze": [
+    15,
+    15
+  ],
+  "steps_per_player": 46,
+  "accepted_moves": 4600,
+  "elapsed_s": 5.48,
+  "rtt_samples": 500,
+  "rtt_p50_ms": 3.89,
+  "rtt_p95_ms": 5.53,
+  "scope": "100 real WebSocket clients, one local server; no WAN simulation"
+}

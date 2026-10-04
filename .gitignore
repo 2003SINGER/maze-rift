@@ -1,0 +1,11 @@
+/build/
+/.venv/
+/node_modules/
+/data/
+/test-results/
+/dist/
+__pycache__/
+*.pyc
+.DS_Store
+*.zip
+.env

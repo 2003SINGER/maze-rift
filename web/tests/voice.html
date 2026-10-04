@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>Maze Rift · WebRTC 自检</title
+  ><style>
+    body {
+      font: 16px system-ui;
+      background: #10191f;
+      color: #f0f0e6;
+      padding: 32px;
+    }
+    button,
+    input {
+      font: inherit;
+      padding: 10px;
+      margin: 8px;
+    }
+    pre {
+      white-space: pre-wrap;
+    }
+  </style>
+  <h1>WebRTC 合成音轨自检</h1>
+  <p>
+    使用零音量合成音轨验证媒体传输，无需真实麦克风。另开一个本页，加入相同房间。
+  </p>
+  <button id="create">创建测试房间</button
+  ><input id="code" aria-label="房间码" placeholder="房间码" /><button
+    id="join"
+  >
+    加入测试房间</button
+  ><button id="voice">连接合成音轨</button
+  ><button id="leave">结束测试</button>
+  <pre id="status">连接中</pre>
+  <pre id="media">媒体尚未连接</pre>
+  <script type="module">
+    import { Voice } from "../voice.js";
+    const $ = (id) => document.getElementById(id),
+      ws = new WebSocket(
+        `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
+      );
+    const send = (d) => ws.send(JSON.stringify(d));
+    const voice = new Voice(
+      send,
+      (message) => ($("status").textContent = message),
+    );
+    // Optional loopback STUN applies only to this explicit diagnostic page.
+    if (new URL(location.href).searchParams.has("local-stun"))
+      voice.iceServers = [{ urls: "stun:127.0.0.1:3478" }];
+    let context;
+    ws.onopen = () =>
+      send({
+        type: "hello",
+        name: "RTC-" + Math.random().toString(16).slice(2, 6),
+      });
+    ws.onmessage = async (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === "welcome") $("status").textContent = "已连接";
+      if (m.type === "joined") {
+        $("code").value = m.code;
+        $("status").textContent = "房间 " + m.code;
+      }
+      if (m.type === "error") $("status").textContent = m.message;
+      if (["voice_peers", "signal", "voice_left"].includes(m.type)) {
+        try {
+          await voice.handle(m);
+        } catch (e) {
+          $("status").textContent = e.stack;
+        }
+      }
+    };
+    $("create").onclick = () => send({ type: "create", size: 5 });
+    $("join").onclick = () => send({ type: "join", code: $("code").value });
+    $("voice").onclick = async () => {
+      context = new AudioContext();
+      await context.resume();
+      const oscillator = context.createOscillator(),
+        gain = context.createGain(),
+        dest = context.createMediaStreamDestination();
+      gain.gain.value = 0;
+      oscillator.connect(gain);
+      gain.connect(dest);
+      oscillator.start();
+      voice.joinStream(dest.stream, 1);
+      $("status").textContent = "合成音轨已加入";
+    };
+    $("leave").onclick = () => {
+      voice.leave();
+      context?.close();
+      send({ type: "leave" });
+    };
+    setInterval(async () => {
+      const records = [];
+      for (const [id, { pc, ice }] of voice.peers) {
+        let incoming = 0,
+          outgoing = 0;
+        for (const stat of (await pc.getStats()).values()) {
+          if (stat.type === "inbound-rtp")
+            incoming += stat.packetsReceived || 0;
+          if (stat.type === "outbound-rtp") outgoing += stat.packetsSent || 0;
+        }
+        records.push({
+          id,
+          state: pc.connectionState,
+          ice: pc.iceConnectionState,
+          gathering: pc.iceGatheringState,
+          local_candidates:
+            pc.localDescription?.sdp.split("a=candidate").length - 1,
+          remote_candidates:
+            pc.remoteDescription?.sdp.split("a=candidate").length - 1,
+          pending: ice.length,
+          incoming_packets: incoming,
+          outgoing_packets: outgoing,
+        });
+      }
+      $("media").textContent = JSON.stringify(records, null, 2);
+    }, 500);
+  </script>
+</html>
