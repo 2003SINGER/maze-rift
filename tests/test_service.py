@@ -138,6 +138,26 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["result"]["complete"])
         self.assertEqual(len(result["result"]["paths"]), 2)
 
+    async def test_move_ack_includes_authoritative_position_and_rejection(self):
+        ws, uid = await self.client("ack")
+        await ws.send_json(dict(type="create", size=5, seed=1))
+        joined = await receive_type(ws, "joined")
+        room = self.app["service"].rooms[joined["code"]]
+        room.phase, room.starts_at = "running", asyncio.get_running_loop().time()
+        room.deadline = room.starts_at + 30
+        await ws.send_json(dict(type="move", direction="up", seq=0))
+        rejected = await receive_type(ws, "move_ack")
+        self.assertFalse(rejected["accepted"])
+        self.assertEqual(rejected["pos"], room.maze["entrances"][0])
+        self.assertEqual(rejected["steps"], 0)
+        await asyncio.sleep(0.09)
+        await ws.send_json(dict(type="move", direction="down", seq=1))
+        accepted = await receive_type(ws, "move_ack")
+        self.assertTrue(accepted["accepted"])
+        self.assertEqual(accepted["seq"], 1)
+        self.assertEqual(accepted["pos"], room.players[uid].pos)
+        self.assertEqual(accepted["steps"], 1)
+
     async def test_two_players_rooms_permissions_signalling_and_cleanup(self):
         a, aid = await self.client("A")
         b, bid = await self.client("B")

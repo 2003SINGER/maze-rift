@@ -203,8 +203,16 @@ class Service:
                 raise ValueError("Invalid direction")
             seq = integer(data.get("seq"), 0, 2**31 - 1)
             finished_before = player.finish_ms
-            if room.move(player, data["direction"], seq):
+            accepted = room.move(player, data["direction"], seq)
+            if accepted:
                 self.stats["accepted_moves"] += 1
+            # Delivery timing may bunch requests even when a client sends at
+            # steady intervals. An acknowledgement distinguishes a rejected
+            # intention from a lost update without trusting client coordinates.
+            await self.send(
+                player,
+                dict(type="move_ack", seq=seq, accepted=accepted, pos=player.pos, steps=player.steps),
+            )
             if finished_before is None and player.finish_ms is not None:
                 await asyncio.to_thread(self.store.result, room.race_id, player)
                 await self.broadcast(
