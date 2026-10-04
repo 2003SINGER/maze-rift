@@ -13,13 +13,19 @@ struct Maze {
     std::vector<int> neighbors(int id) const;
     std::string text() const;
     std::string json() const;
+    // Accept rectangular 0/1/S/E text (whitespace ignored). Missing S/E default
+    // to first/last passage; malformed, empty and all-wall input throws invalid_argument.
     static Maze parse(const std::string &text);
+    // Odd dimensions 5..61. braid is the percentage of extra corridor walls opened;
+    // gates chooses 1..4 entrances AND exits. The unbraided interior is a tree.
     static Maze generate(int rows, int cols, std::uint32_t seed, int braid = 0, int gates = 1);
 };
 struct Search {
-    std::vector<int> path, visited;
+    std::vector<int> path, visited; // Endpoint-inclusive path; expansion order for animation.
     std::string json() const;
 };
+// algorithm: dfs/bfs/astar. Invalid endpoints throw; unreachable goal has empty path.
+// Every edge costs one step, so BFS and Manhattan A* return shortest paths.
 Search solve(const Maze &, int start, int goal, const std::string &algorithm);
 struct Paths {
     std::vector<std::vector<int>> paths;
