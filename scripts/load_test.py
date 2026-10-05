@@ -24,7 +24,7 @@ async def main(count, report):
         latencies, all_finish = [], []
         sockets, tasks = [], []
         queues = [
-            {kind: asyncio.Queue() for kind in ("joined", "pong", "finish", "state")}
+            {kind: asyncio.Queue() for kind in ("joined", "pong", "finish", "state", "move_ack")}
             for _ in range(count)
         ]
         async with ClientSession(connector=TCPConnector(limit=0)) as http:
@@ -44,7 +44,7 @@ async def main(count, report):
                     data = json.loads(message.data)
                     if data["type"] == "error":
                         raise AssertionError(data)
-                    if data["type"] in ("joined", "pong", "state") or (
+                    if data["type"] in ("joined", "pong", "state", "move_ack") or (
                         data["type"] == "finish" and data["id"] == clients[i][1]
                     ):
                         await queues[i][data["type"]].put(data)
@@ -81,16 +81,29 @@ async def main(count, report):
 
             # Drain state packets continuously; measure ping -> pong application RTT.
             async def racer(i, ws, uid):
-                for seq, (a, b) in enumerate(zip(path, path[1:])):
+                seq = 0
+                for step, (a, b) in enumerate(zip(path, path[1:])):
                     direction = {
                         maze["cols"]: "down",
                         -maze["cols"]: "up",
                         1: "right",
                         -1: "left",
                     }[b - a]
-                    stamp = time.perf_counter()
-                    await ws.send_json(dict(type="move", direction=direction, seq=seq))
-                    if seq % 10 == 0:
+                    for attempt in range(10):
+                        await ws.send_json(dict(type="move", direction=direction, seq=seq))
+                        ack = await wait(i, "move_ack", lambda d: d["seq"] == seq)
+                        seq += 1
+                        if ack["accepted"]:
+                            assert ack["pos"] == b and ack["steps"] == step + 1, ack
+                            break
+                        # Preserve the server's rate limit; retry the SAME graph
+                        # edge with a fresh sequence, not by teleporting or relaxing
+                        # validation. Real network arrival gaps need not equal send gaps.
+                        await asyncio.sleep(0.11)
+                    else:
+                        raise AssertionError(f"Player {uid} could not move: {ack}")
+                    if step % 10 == 0:
+                        stamp = time.perf_counter()
                         await ws.send_json(dict(type="ping", stamp=stamp))
                         pong = await wait(i, "pong")
                         latencies.append((time.perf_counter() - pong["stamp"]) * 1000)

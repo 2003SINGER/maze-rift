@@ -208,8 +208,13 @@ Search solve(const Maze &m, int start, int goal, const std::string &algorithm) {
                 parent[next] = id;
                 int h = std::abs(next / m.cols - goal / m.cols) +
                         std::abs(next % m.cols - goal % m.cols);
+                // Manhattan h is consistent on unit-cost four-neighbor edges.
+                // Thus a closed vertex never needs reopening; stale heap entries
+                // are discarded above, and the first closed goal is optimal.
                 heap.push({dist[next] + h, next});
             } else if (parent[next] == -1) {
+                // Mark discovery when inserting, not when popping: in BFS this
+                // preserves the first (shortest) predecessor and avoids duplicates.
                 parent[next] = id;
                 dist[next] = dist[id] + 1;
                 if (algorithm == "dfs")
@@ -260,6 +265,8 @@ Paths all_paths(const Maze &m, int start, int goal, int max_paths, std::uint64_t
             frame.cursor = frame.next.size();
         }
         if (frame.cursor == frame.next.size()) {
+            // Unlike solve's global closed set, seen belongs ONLY to this path.
+            // Unmark on rollback so another branch may legitimately reuse a cell.
             seen[frame.id] = false;
             stack.pop_back();
             path.pop_back();
@@ -270,6 +277,7 @@ Paths all_paths(const Maze &m, int start, int goal, int max_paths, std::uint64_t
             continue;
         if (result.paths.size() >= static_cast<std::size_t>(max_paths) ||
             result.expanded >= max_expansions) {
+            // Never silently turn a bounded prefix into an exact path count.
             result.complete = false;
             break;
         }

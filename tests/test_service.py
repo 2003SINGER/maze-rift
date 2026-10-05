@@ -1,11 +1,12 @@
 import asyncio
+import contextlib
 import tempfile
 import unittest
 from pathlib import Path
 
 from aiohttp import ClientSession, web
 
-from server.app import create_app
+from server.app import Service, create_app
 from server.game import Player, Room
 from server.native import Core
 from server.storage import Storage
@@ -89,6 +90,37 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         welcome = await receive_type(ws, "welcome")
         return ws, welcome["id"]
 
+    async def test_ready_burst_coalesces_state_broadcast(self):
+        """100 ready intentions produce one snapshot, not 10,000 frames."""
+        service = Service(Path(self.tmp.name) / "burst.sqlite")
+        room = Room("BURST", "0", service.core.parse("S0E"), {})
+        service.rooms[room.code] = room
+        for i in range(100):
+            p = Player(str(i), str(i), None, room=room.code)
+            room.players[p.id] = p
+        emitted, sent = asyncio.Event(), []
+
+        async def capture(target, data):
+            sent.append(data)
+            emitted.set()
+
+        service.broadcast = capture
+        await asyncio.gather(
+            *(service.dispatch(p, dict(type="ready")) for p in room.players.values())
+        )
+        self.assertEqual(sent, [])
+        task = asyncio.create_task(service.ticker())
+        try:
+            await asyncio.wait_for(emitted.wait(), timeout=1)
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(len(sent[0]["players"]), 100)
+            self.assertTrue(all(p["ready"] for p in sent[0]["players"]))
+            self.assertFalse(room.state_dirty)
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
     async def test_lab_and_bad_inputs(self):
         for body in [
             dict(rows=10),
@@ -106,6 +138,26 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["result"]["complete"])
         self.assertEqual(len(result["result"]["paths"]), 2)
 
+    async def test_move_ack_includes_authoritative_position_and_rejection(self):
+        ws, uid = await self.client("ack")
+        await ws.send_json(dict(type="create", size=5, seed=1))
+        joined = await receive_type(ws, "joined")
+        room = self.app["service"].rooms[joined["code"]]
+        room.phase, room.starts_at = "running", asyncio.get_running_loop().time()
+        room.deadline = room.starts_at + 30
+        await ws.send_json(dict(type="move", direction="up", seq=0))
+        rejected = await receive_type(ws, "move_ack")
+        self.assertFalse(rejected["accepted"])
+        self.assertEqual(rejected["pos"], room.maze["entrances"][0])
+        self.assertEqual(rejected["steps"], 0)
+        await asyncio.sleep(0.09)
+        await ws.send_json(dict(type="move", direction="down", seq=1))
+        accepted = await receive_type(ws, "move_ack")
+        self.assertTrue(accepted["accepted"])
+        self.assertEqual(accepted["seq"], 1)
+        self.assertEqual(accepted["pos"], room.players[uid].pos)
+        self.assertEqual(accepted["steps"], 1)
+
     async def test_two_players_rooms_permissions_signalling_and_cleanup(self):
         a, aid = await self.client("A")
         b, bid = await self.client("B")
@@ -117,6 +169,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("host", (await receive_type(b, "error"))["message"])
         for ws in (a, b):
             await ws.send_json(dict(type="ready"))
+        # Cross-connection writes have no global ordering. Start only after the
+        # server has observed both ready messages, just like a real lobby host.
+        while not all(p["ready"] for p in (await receive_type(a, "state"))["players"]):
+            pass
         await a.send_json(dict(type="start"))
         while (await receive_type(a, "state"))["phase"] != "running":
             pass

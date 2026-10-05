@@ -8,9 +8,9 @@
   ],
   "steps_per_player": 46,
   "accepted_moves": 4600,
-  "elapsed_s": 5.48,
+  "elapsed_s": 6.14,
   "rtt_samples": 500,
-  "rtt_p50_ms": 3.89,
-  "rtt_p95_ms": 5.53,
+  "rtt_p50_ms": 3.53,
+  "rtt_p95_ms": 24.77,
   "scope": "100 real WebSocket clients, one local server; no WAN simulation"
 }

@@ -49,9 +49,14 @@ class Service:
         self.stats = dict(connections=0, accepted_moves=0, max_room_players=0)
 
     async def send(self, player, data):
+        if player.ws.closed:
+            return
         try:
             await asyncio.wait_for(player.ws.send_json(data), timeout=1)
-        except (ConnectionError, RuntimeError, TimeoutError):
+        except TimeoutError:
+            LOG.warning("Closing slow WebSocket for player %s", player.id)
+            await player.ws.close()
+        except (ConnectionError, RuntimeError):
             await player.ws.close()
 
     async def broadcast(self, room, data):
@@ -78,14 +83,16 @@ class Service:
         if not room:
             return
         room.players.pop(player.id, None)
+        had_voice = bool(player.voice)
         player.room, player.voice = "", 0
         if not room.players:
             self.rooms.pop(room.code, None)
         else:
             if room.owner == player.id:
                 room.owner = next(iter(room.players))
-            await self.broadcast(room, dict(type="voice_left", id=player.id))
-            await self.broadcast(room, room.snapshot())
+            if had_voice:
+                await self.broadcast(room, dict(type="voice_left", id=player.id))
+            room.state_dirty = True
 
     async def join(self, player, room):
         if len(room.players) >= 100:
@@ -98,7 +105,7 @@ class Service:
         room.players[player.id] = player
         self.stats["max_room_players"] = max(self.stats["max_room_players"], len(room.players))
         await self.send(player, dict(type="joined", code=room.code, maze=room.maze))
-        await self.broadcast(room, room.snapshot())
+        room.state_dirty = True
 
     async def new_room(self, player, data):
         if len(self.rooms) >= 32:
@@ -163,7 +170,7 @@ class Service:
             if room.phase != "waiting":
                 raise ValueError("Race already started")
             player.ready = not player.ready
-            await self.broadcast(room, room.snapshot())
+            room.state_dirty = True
         elif action == "start" and room:
             if room.owner != player.id or room.phase != "waiting":
                 raise ValueError("Only the host can start a waiting room")
@@ -177,7 +184,7 @@ class Service:
             room.deadline = room.starts_at + self.duration
             for p in room.players.values():
                 p.seq, p.last_move = -1, 0
-            await self.broadcast(room, room.snapshot())
+            room.state_dirty = True
         elif action == "restart" and room:
             if room.owner != player.id or room.phase != "finished":
                 raise ValueError("Restart is available to the host after the race")
@@ -190,14 +197,22 @@ class Service:
                     0,
                 )
                 p.ready, p.spectator = False, False
-            await self.broadcast(room, room.snapshot())
+            room.state_dirty = True
         elif action == "move" and room:
             if data.get("direction") not in ("up", "down", "left", "right"):
                 raise ValueError("Invalid direction")
             seq = integer(data.get("seq"), 0, 2**31 - 1)
             finished_before = player.finish_ms
-            if room.move(player, data["direction"], seq):
+            accepted = room.move(player, data["direction"], seq)
+            if accepted:
                 self.stats["accepted_moves"] += 1
+            # Delivery timing may bunch requests even when a client sends at
+            # steady intervals. An acknowledgement distinguishes a rejected
+            # intention from a lost update without trusting client coordinates.
+            await self.send(
+                player,
+                dict(type="move_ack", seq=seq, accepted=accepted, pos=player.pos, steps=player.steps),
+            )
             if finished_before is None and player.finish_ms is not None:
                 await asyncio.to_thread(self.store.result, room.race_id, player)
                 await self.broadcast(
@@ -224,11 +239,11 @@ class Service:
                 await self.broadcast(room, dict(type="voice_left", id=player.id))
             player.voice = channel
             await self.send(player, dict(type="voice_peers", ids=[p.id for p in peers]))
-            await self.broadcast(room, room.snapshot())
+            room.state_dirty = True
         elif action == "voice_leave" and room:
             player.voice = 0
             await self.broadcast(room, dict(type="voice_left", id=player.id))
-            await self.broadcast(room, room.snapshot())
+            room.state_dirty = True
         elif action == "signal" and room:
             target = room.players.get(data.get("target"))
             if not target or not player.voice or player.voice != target.voice:
@@ -309,7 +324,13 @@ class Service:
                     await asyncio.gather(
                         *(asyncio.to_thread(self.store.result, room.race_id, p) for p in racers)
                     )
-                if room.phase != "waiting":
+                # Coalesce joins/readiness/channel changes at the same 20 Hz
+                # boundary as movement. Broadcasting a full 100-player snapshot
+                # per ready click makes a simultaneous ready burst O(players^2).
+                if room.phase != "waiting" or room.state_dirty:
+                    # Clear BEFORE awaiting sends so changes arriving during
+                    # backpressure remain dirty and are sent on the next tick.
+                    room.state_dirty = False
                     await self.broadcast(room, room.snapshot())
             if tick % 20 == 0:
                 await asyncio.gather(

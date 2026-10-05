@@ -11,12 +11,14 @@
 需要 **CMake ≥ 3.20、C++17 编译器、Python ≥ 3.12**。前端没有构建步骤。
 
 ```bash
-git clone https://github.com/2003SINGER/maze-rift.git
+git clone --branch codex/final-audit https://github.com/2003SINGER/maze-rift.git
 cd maze-rift
 bash scripts/run.sh
 ```
 
 打开 **http://127.0.0.1:8765**。创建房间 → 准备 → 开始比赛，用 **WASD / 方向键** 移动；触屏设备使用方向按钮。一个人也可以开赛。复制邀请链接，朋友输入房间码即可加入。
+
+首版完善和最终验收位于 `codex/final-audit` 分支；合并默认分支需仓库所有者确认，因此上面的克隆命令明确选择可交付版本。
 
 Windows 推荐在 WSL2 中使用相同命令。运行时终端按 **Ctrl+C** 停止服务。VS Code 请直接打开本项目目录，选择任务“Maze Rift: 运行游戏”；它使用独立 `.vscode` 配置。
 
@@ -49,7 +51,7 @@ bash scripts/run.sh --host 0.0.0.0
 | 算法核心 | 300 个种子/环路组合，2700 对出入口；BFS 与 A* 长度一致，路径合法，文件往返一致 |
 | 服务与存储 | 单元/集成测试覆盖双玩家、权限、限速、墙壁、重复序号、聊天、语音信令、断线清理、数据库重开 |
 | 百人同场 | **100 个真实 WebSocket 客户端全部完赛，4600 次有效移动，100 条数据库记录** |
-| 同机延迟 | 500 个消息往返样本：p50 **3.89 ms**，p95 **5.53 ms**；[原始测试结果](docs/load-test.json) |
+| 同机延迟 | 最终移动确认协议下 500 个消息往返样本：p50 **3.53 ms**，p95 **24.77 ms**；[原始测试结果](docs/load-test.json) |
 | 浏览器 | 实际界面、搜索动画和操作验收见 [验收记录](docs/testing.md) |
 
 百人结果是单机上的真实网络协议压力测试，尚不能代表百台设备或公网条件。[课程要求对应表](docs/assessment.md) 逐项说明功能与证据；10 分是目标档位，最终评分由老师决定。

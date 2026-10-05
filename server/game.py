@@ -37,8 +37,14 @@ class Room:
         self.race_id = ""
         self.distance = self.distances()
         self.revision = 0
+        self.state_dirty = True
 
     def distances(self):
+        """One multi-source BFS ranks everybody by distance to the nearest exit.
+
+        Distances depend only on the maze, so compute once per room, not on each
+        player's move. Finished racers are ranked by time instead of distance.
+        """
         m = self.maze
         dist = [-1] * len(m["cells"])
         q = deque(m["exits"])
@@ -57,6 +63,11 @@ class Room:
         return dist
 
     def move(self, player, direction, seq, now=None):
+        """Apply a validated direction, never a client-reported position or score.
+
+        Sequence numbers are consumed even when rate-limited so an old request
+        cannot be replayed later. Monotonic server time owns movement and timing.
+        """
         now = time.monotonic() if now is None else now
         if self.phase != "running" or player.spectator or player.finish_ms is not None:
             return False
