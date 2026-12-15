@@ -4,21 +4,30 @@
 
 这份课程项目从“用栈和队列找到出口”出发，把同一套 C++ 迷宫模型接到可玩的浏览器界面和联机服务上。你可以独自探索、邀请朋友同场竞速，也可以暂停脚步，观察 DFS、BFS、A* 为什么走向不同的方向。
 
-![竞速大厅](docs/screenshots/lobby.jpg)
+![像素主菜单](docs/screenshots/home.jpg)
 
 ## 玩起来
 
 需要 **CMake ≥ 3.20、C++17 编译器、Python ≥ 3.12**。前端没有构建步骤。
 
 ```bash
-git clone --branch codex/final-audit https://github.com/2003SINGER/maze-rift.git
+git clone --branch codex/pixel-maze https://github.com/2003SINGER/maze-rift.git
 cd maze-rift
 bash scripts/run.sh
 ```
 
-打开 **http://127.0.0.1:8765**。创建房间 → 准备 → 开始比赛，用 **WASD / 方向键** 移动；触屏设备使用方向按钮。一个人也可以开赛。复制邀请链接，朋友输入房间码即可加入。
+打开 **http://127.0.0.1:8765**。
 
-首版完善和最终验收位于 `codex/final-audit` 分支；合并默认分支需仓库所有者确认，因此上面的克隆命令明确选择可交付版本。
+- **单人闯关**：选地图尺寸，倒计时后用 WASD、方向键或触屏方向按钮移动，走到绿色门。按「再来一局」重试同一张地图，回主菜单可以换图。单人也需要启动本地服务。
+- **联机竞速**：创建房间或快速匹配。把邀请链接发给能访问该服务的朋友，所有人准备后由房主开始。
+- **算法工坊**：用相同种子生成地图，选择起终点和算法，观察蓝色搜索轨迹与金色路线。
+
+![单人闯关](docs/screenshots/race.jpg)
+
+[双人同场](docs/screenshots/duo.jpg) · [窄屏操控](docs/screenshots/mobile.jpg) · [联机大厅](docs/screenshots/lobby.jpg)
+
+本次开发分支为 `codex/pixel-maze`，沿用 `codex/final-audit` 的服务协议和数据格式。
+
 
 Windows 推荐在 WSL2 中使用相同命令。运行时终端按 **Ctrl+C** 停止服务。VS Code 请直接打开本项目目录，选择任务“Maze Rift: 运行游戏”；它使用独立 `.vscode` 配置。
 
@@ -64,6 +73,7 @@ server/native.py      ctypes 桥接；集中处理 C++ 内存归还
 server/game.py        玩家、房间、移动、计分、排名
 server/app.py         HTTP / WebSocket、协议分发、20 Hz 同步
 server/storage.py     SQLite 身份 / 配置 / 战绩
+web/scene.js          像素夜景、字标与骑士绘制
 web/renderer.js       Canvas 地图和插值动画
 web/app.js            页面交互、输入、搜索回放
 web/voice.js          WebRTC 语音与连接生命周期
@@ -73,7 +83,8 @@ scripts/              启动、百人负载测试
 docs/                 结构、协议、验收、部署、课程/AI 说明
 ```
 
-想改算法，从 `core/include/maze.hpp` 开始；想加玩法，从 `server/game.py` 开始；想改视觉，从 `web/renderer.js` 和 `web/style.css` 开始。详见 [架构与数据流](docs/architecture.md) 和 [协作指南](CONTRIBUTING.md)。
+想改算法，从 `core/include/maze.hpp` 开始；想加玩法，从 `server/game.py` 开始；想改视觉，从 `web/scene.js          像素夜景、字标与骑士绘制
+web/renderer.js` 和 `web/style.css` 开始。详见 [架构与数据流](docs/architecture.md) 和 [协作指南](CONTRIBUTING.md)。
 
 ## 运行检查
 

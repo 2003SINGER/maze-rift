@@ -1,3 +1,4 @@
+import { NightScene, wordmark } from "./scene.js";
 import { Renderer } from "./renderer.js";
 import { Voice } from "./voice.js";
 const $ = (id) => document.getElementById(id),
@@ -31,6 +32,44 @@ function send(data) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data));
   else toast("连接尚未建立，请稍等。");
 }
+const landscape = new NightScene($("landscape"));
+wordmark($("wordmark"));
+let solo = false;
+let returnHome = false;
+
+function screen(name) {
+  document.body.dataset.screen = name;
+  if (name === "home") {
+    hide("toast");
+    renderer.setMaze(null);
+    keys.clear();
+  }
+  document.body.classList.toggle("solo", solo);
+  if (name === "home" || solo) landscape.paint();
+}
+
+$("solo").onclick = () => {
+  if (!socket || socket.readyState !== WebSocket.OPEN || !me)
+    return toast("等待服务器连接后再试。");
+  switchMode("race", false);
+  solo = true;
+  $("solo").disabled = true;
+  $("multi").disabled = $("demo").disabled = true;
+  send({ type: "create", size: Number($("solo-size").value), public: false });
+};
+$("multi").onclick = () => switchMode("race");
+$("demo").onclick = () => switchMode("lab");
+$("home-records").onclick = () => $("records").click();
+$("menu-back").onclick = () => {
+  if (roomMaze) {
+    returnHome = true;
+    $("leave-room").click();
+  } else {
+    animation = null;
+    screen("home");
+  }
+};
+
 const voice = new Voice(send, toast);
 function hide(id, hidden = true) {
   $(id).classList.toggle("hidden", hidden);
@@ -39,14 +78,11 @@ function overlay(title, text, button, action) {
   hide("overlay", false);
   const box = $("overlay").firstElementChild;
   box.replaceChildren();
-  const small = document.createElement("p");
-  small.className = "eyebrow";
-  small.textContent = "THE WAY IS YOURS";
   const heading = document.createElement("h2");
   heading.textContent = title;
   const description = document.createElement("p");
   description.textContent = text;
-  box.append(small, heading, description);
+  box.append(heading, description);
   if (button) {
     const b = document.createElement("button");
     b.className = "button primary";
@@ -71,7 +107,12 @@ function connect() {
   socket.onclose = () => {
     $("connection").textContent = "连接断开";
     $("connection").classList.remove("online");
-    if (room) {
+    $("solo").disabled = $("multi").disabled = $("demo").disabled = false;
+    me = "";
+    solo = returnHome = false;
+    if (roomMaze) {
+      roomMaze = null;
+      screen("lobby");
       room = null;
       voice.leave(false);
       renderer.players = [];
@@ -101,15 +142,22 @@ function connect() {
         history.replaceState({}, "", location.pathname);
       }
     } else if (msg.type === "joined") {
+      $("solo").disabled = $("multi").disabled = $("demo").disabled = false;
+      screen("race");
+      hide("start", solo);
+      delete $("overlay").dataset.revision;
       roomMaze = msg.maze;
+      if (solo) startSolo();
       renderer.setMaze(msg.maze);
       renderer.players = [];
       renderer.lab = false;
       hide("overlay");
       seq = 0;
       $("room-code").value = msg.code;
-      $("room-label").textContent = `房间 ${msg.code}`;
-      $("arena-title").textContent = "同一张地图，不同的选择";
+      $("room-label").textContent = solo
+        ? `${msg.maze.cols} × ${msg.maze.rows}`
+        : `房间 ${msg.code}`;
+      $("arena-title").textContent = solo ? "单人闯关" : "联机竞速";
       $("map-caption").textContent =
         `${msg.maze.rows} × ${msg.maze.cols} · 随机 DFS`;
       hide("leave-room", false);
@@ -117,6 +165,10 @@ function connect() {
       $("voice").disabled = false;
       $("chat-log").replaceChildren();
     } else if (msg.type === "state") {
+      if (room?.phase === "finished" && msg.phase !== "finished") {
+        renderer.setMaze(roomMaze);
+        hide("overlay");
+      }
       room = msg;
       stateTime = performance.now();
       renderer.players = msg.players;
@@ -124,6 +176,7 @@ function connect() {
       $("steps").textContent = p?.steps || 0;
       $("rank").textContent = p?.spectator ? "观战" : p?.rank || "—";
       $("player-count").textContent = `${msg.players.length} / 100`;
+      $("start").classList.toggle("hidden", solo && msg.phase !== "finished");
       $("ready").disabled = msg.phase !== "waiting";
       $("ready").textContent = p?.ready ? "已准备 ✓" : "准备";
       $("start").disabled =
@@ -132,10 +185,10 @@ function connect() {
         msg.phase === "finished" ? "再来一局" : "开始比赛";
       $("phase").textContent =
         {
-          waiting: "WAITING",
-          countdown: "GET READY",
-          running: "LIVE",
-          finished: "FINISHED",
+          waiting: "等待",
+          countdown: "倒计时",
+          running: "进行中",
+          finished: "结束",
         }[msg.phase] || msg.phase;
       $("status-note").textContent = p?.spectator
         ? "你正在观战，下一局可参与竞速。"
@@ -150,7 +203,7 @@ function connect() {
       if (msg.phase === "countdown")
         overlay(
           String(Math.max(1, Math.ceil(msg.countdown_ms / 1000))),
-          "所有探索者，同一起点。",
+          "准备出发",
         );
       else if (msg.phase === "running") hide("overlay");
       else if (
@@ -159,7 +212,7 @@ function connect() {
       ) {
         $("overlay").dataset.revision = String(msg.revision);
         overlay(
-          p?.finish_ms !== null ? "你找到了出口。" : "这一场，暂告一段落。",
+          p?.finish_ms !== null ? "你找到了出口。" : "倒计时结束",
           p?.finish_ms !== null
             ? `用时 ${(p.finish_ms / 1000).toFixed(2)} 秒 · ${p.steps} 步 · ${p.score} 分`
             : "时间已到，下一次会更熟悉这张地图。",
@@ -179,23 +232,23 @@ function connect() {
       $("start").disabled = true;
       $("ready").textContent = "准备";
       $("start").textContent = "开始比赛";
-      $("status-note").textContent = "找到薄荷色出口。你只需要勇敢向前。";
+      $("status-note").textContent = "使用方向键到达绿色出口。";
       $("voice").disabled = true;
       $("players").replaceChildren();
-      $("arena-title").textContent = "等待探索者";
+      $("arena-title").textContent = "地图预览";
       $("room-label").textContent = "SEED 42";
-      $("phase").textContent = "STANDBY";
+      $("phase").textContent = "待机";
       $("steps").textContent = 0;
       $("rank").textContent = "—";
       $("player-count").textContent = "0 / 100";
-      await preview();
-      overlay(
-        "准备好下一次探索了吗？",
-        "换一张地图，也换一个方向。",
-        "创建房间",
-        createRoom,
-      );
+      hide("overlay");
+      const home = returnHome || solo;
+      solo = returnHome = false;
+      screen(home ? "home" : "lobby");
+      if (!home) await preview();
     } else if (msg.type === "error") {
+      $("solo").disabled = $("multi").disabled = $("demo").disabled = false;
+      if (!roomMaze) solo = false;
       toast(msg.message);
       if (msg.message.includes("Voice") || msg.message.includes("voice")) {
         voice.leave();
@@ -289,7 +342,6 @@ function createRoom() {
   });
 }
 $("create-room").onclick = createRoom;
-$("hero-play").onclick = createRoom;
 $("match").onclick = () =>
   send({ type: "match", size: Number($("difficulty").value) });
 $("join-room").onclick = () =>
@@ -307,8 +359,15 @@ $("rename").onclick = () => {
   socket.close();
 };
 $("ready").onclick = () => send({ type: "ready" });
-$("start").onclick = () =>
-  send({ type: room?.phase === "finished" ? "restart" : "start" });
+function startSolo() {
+  send({ type: "ready" });
+  send({ type: "start" });
+}
+$("start").onclick = () => {
+  if (room?.phase !== "finished") return send({ type: "start" });
+  send({ type: "restart" });
+  if (solo) startSolo();
+};
 $("leave-room").onclick = () => {
   voice.leave();
   send({ type: "leave" });
@@ -380,6 +439,7 @@ const keyMap = {
 const keys = new Set();
 let lastMove = 0;
 document.addEventListener("keydown", (e) => {
+  if (document.body.dataset.screen === "home") return;
   if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName))
     return;
   const direction = keyMap[e.key];
@@ -450,7 +510,7 @@ async function labRequest(body) {
 async function preview() {
   try {
     const data = await labRequest({ rows: 21, cols: 31, seed: 42 });
-    if (!room && mode === "race") renderer.setMaze(data.maze);
+    if (document.body.dataset.screen === "lobby") renderer.setMaze(data.maze);
   } catch (e) {
     toast(e.message);
   }
@@ -489,6 +549,7 @@ function gateOptions() {
 async function generate() {
   try {
     const data = await labRequest(settings());
+    if (document.body.dataset.screen !== "lab") return;
     labMaze = data.maze;
     renderer.setMaze(labMaze);
     renderer.players = [];
@@ -555,7 +616,7 @@ function analysis(data, algorithm) {
     algorithm === "all" && !data.result.complete
       ? "达到 1000 条路径或 100000 次扩展预算。当前结果不是全路径，最短/最长仅针对已找到的路径。"
       : data.result.path?.length || paths.length
-        ? "紫色标记搜索过程，亮紫色标记最终路径。"
+        ? "蓝色为已搜索的格子，金色为最终路径。"
         : "没有可行路径。试试调整墙壁或选择其他出入口。";
 }
 async function solve() {
@@ -569,6 +630,7 @@ async function solve() {
       goal: Number($("end-gate").value),
       algorithm: algo,
     });
+    if (document.body.dataset.screen !== "lab") return;
     result = data.result;
     pathIndex = 0;
     renderer.path = [];
@@ -633,6 +695,7 @@ $("maze-file").onchange = async (e) => {
   try {
     const text = await file.text();
     const data = await labRequest({ text });
+    if (document.body.dataset.screen !== "lab") return;
     labMaze = data.maze;
     renderer.setMaze(labMaze);
     gateOptions();
@@ -649,15 +712,18 @@ $("maze-file").onchange = async (e) => {
     e.target.value = "";
   }
 };
-async function switchMode(next) {
-  if (next === mode) return;
+async function switchMode(next, showLobby = true) {
+  if (next === mode && document.body.dataset.screen !== "home") return;
   if (room && next === "lab")
     return toast("请先离开竞速房间，再进入算法工坊。");
   mode = next;
+  if (showLobby) screen(next === "lab" ? "lab" : "lobby");
+  hide("overlay");
   renderer.lab = next === "lab";
   renderer.players = [];
   renderer.edit = false;
   edit = false;
+  $("edit").textContent = "编辑墙壁";
   $("race-tab").classList.toggle("active", mode === "race");
   $("lab-tab").classList.toggle("active", mode === "lab");
   hide("race-setup", mode === "lab");
@@ -668,36 +734,23 @@ async function switchMode(next) {
   hide("analysis-panel", mode === "race");
   hide("social-panel", mode === "lab");
   hide("pause", mode === "race");
-  $("heading").textContent =
-    mode === "lab" ? "看见算法，找到答案。" : "每个转角，都有可能。";
-  $("eyebrow").textContent =
-    mode === "lab" ? "UNDERSTAND EVERY TURN." : "FIND YOUR WAY. TOGETHER.";
-  $("subtitle").textContent =
-    mode === "lab"
-      ? "同一张地图，三种搜索。生成、编辑、回放，理解路径是怎样被找到的。"
-      : "走出迷宫，也走在朋友前面。随机地图，同一起点，公平竞速。";
   $("stats-heading").textContent = mode === "lab" ? "这次搜索" : "这一场";
   $("steps-label").textContent = mode === "lab" ? "路径步数" : "移动步数";
   $("rank-label").textContent = mode === "lab" ? "已探索格数" : "当前名次";
-  $("phase").textContent = mode === "lab" ? "ALGORITHM" : "STANDBY";
+  $("phase").textContent = mode === "lab" ? "搜索" : "待机";
   if (mode === "lab") {
-    $("arena-title").textContent = "路径的诞生";
+    $("status-note").textContent = "选好起终点和算法，点击演示。";
+    $("arena-title").textContent = "搜索回放";
     await generate();
   } else {
     animation = null;
-    $("arena-title").textContent = "等待探索者";
+    $("arena-title").textContent = "地图预览";
     $("room-label").textContent = "SEED 42";
     $("steps").textContent = "0";
     $("rank").textContent = "—";
-    $("status-note").textContent = "找到薄荷色出口。你只需要勇敢向前。";
+    $("status-note").textContent = "使用方向键到达绿色出口。";
     $("map-caption").textContent = "随机 DFS 生成 · 每场一张新地图";
-    await preview();
-    overlay(
-      "准备好迷路了吗？",
-      "创建房间开始单人探索，或者邀请朋友一起。",
-      "开始探索 ↗",
-      createRoom,
-    );
+    if (showLobby) await preview();
   }
 }
 $("race-tab").onclick = () => switchMode("race");
@@ -751,7 +804,6 @@ $("records").onclick = async () => {
 };
 $("close-records").onclick = () => $("leaderboard").close();
 connect();
-preview();
 requestAnimationFrame(animate);
 setInterval(() => {
   if (socket?.readyState === WebSocket.OPEN)

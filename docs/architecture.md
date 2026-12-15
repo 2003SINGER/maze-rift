@@ -20,6 +20,15 @@ flowchart LR
 
 加入、准备、语音频道等状态变化只标记房间为 dirty，由同一 20Hz ticker 合并广播最新快照；移动也在该边界同步。这样百人同时准备不会触发 100 次完整名单的全房广播。聊天、完赛、语音信令仍是及时发送的独立事件。断开的连接跳过发送，未加入语音的玩家离开时不发 voice_left，减少集中退出时的无效流量。
 
+## 从一张图到一条路线
+
+1. `Maze::parse` 校验文本，或由 `Maze::generate` 调用内部的 `Generator`，依次挖通路、开环、放出入口。格子和出入口只允许构造阶段写入。
+2. `solve` 在入口选择搜索策略。每个 `SearchSession` 借用一张只读地图，独立持有前驱、距离和已确定标记。模板方法 `run` 只实例化本次需要的容器。DFS 后进先出，BFS 先进先出，A* 按已走距离加曼哈顿距离出队，允许更新尚未确定的点。
+3. `PathEnumerator` 单独维护回溯栈，退栈时撤销当前路径的访问标记。若照搬单路径搜索的全局访问标记，后续路径就无法经过共用路段。达到预算时检查 `isComplete()`。
+4. C++ 调用者通过 `starts()/goals()`、`route()/expansionOrder()`、`routes()/isComplete()` 读取结果，原先直接读写字段的代码需要迁移。C ABI 与 JSON 键不变。
+
+单人模式沿用私密房间，客户端依次发送 create、收到 joined 后发送 ready 和 start。重开仍由服务端重置位置和计分，浏览器清空轨迹。同场玩家状态归 Room 管理，C++ 不保存跨局可变状态。
+
 ## 核心模型
 
 ```mermaid
@@ -53,7 +62,11 @@ classDiagram
     seq
     finish_ms
   }
-  Maze --> Search : solve / all_paths
+  Generator --> Maze : build
+  SearchSession --> Maze : neighbors
+  SearchSession --> Search : run
+  PathEnumerator --> Maze : neighbors
+  PathEnumerator --> Paths : run
   Room --> Maze : uses grid
   Room o-- Player
 ```

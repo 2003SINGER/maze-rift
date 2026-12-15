@@ -1,3 +1,4 @@
+import { knight } from "./scene.js";
 // Rendering consumes state; it never decides movement or victory.
 export class Renderer {
   constructor(canvas) {
@@ -56,7 +57,7 @@ export class Renderer {
     const ctx = this.ctx,
       box = this.canvas.getBoundingClientRect();
     ctx.clearRect(0, 0, box.width, box.height);
-    ctx.fillStyle = "#111d25";
+    ctx.fillStyle = "#14132f";
     ctx.fillRect(0, 0, box.width, box.height);
     if (this.maze && box.width) {
       const m = this.maze,
@@ -71,25 +72,39 @@ export class Renderer {
           s - inset * 2 + 0.4,
         );
       };
-      ctx.fillStyle = "#273640";
-      ctx.fillRect(g.x - 2, g.y - 2, m.cols * s + 4, m.rows * s + 4);
-      for (let id = 0; id < m.cells.length; id++)
-        tile(id, m.cells[id] ? "#22323d" : "#0e1920", m.cells[id] ? 0.7 : 0);
-      for (const id of this.trail) tile(id, "#665733", s * 0.17);
-      for (const id of this.visited) tile(id, "#464162", s * 0.1);
-      for (const id of this.path) tile(id, "#a29bfe", s * 0.22);
+      ctx.fillStyle = "#100e27";
+      ctx.fillRect(g.x, g.y, m.cols * s, m.rows * s);
+      for (let id = 0; id < m.cells.length; id++) {
+        if (!m.cells[id]) continue;
+        const left = g.x + (id % m.cols) * s;
+        const top = g.y + Math.floor(id / m.cols) * s;
+        tile(id, "#343264");
+        const ledge = m.cells[id + m.cols] ? 0 : s * 0.24;
+        ctx.fillStyle = id % 7 ? "#6963a5" : "#766eb2";
+        ctx.fillRect(left, top, s + 0.4, s - ledge + 0.3);
+        if (!m.cells[id - m.cols]) {
+          ctx.fillStyle = "#aaa1e2";
+          ctx.fillRect(left, top, s + 0.4, Math.max(1, s * 0.09));
+        }
+        if (s > 10 && id % 3 === 1) {
+          ctx.fillStyle = "#534e90";
+          ctx.fillRect(left + s * 0.24, top + s * 0.38, s * 0.26, s * 0.12);
+        }
+      }
+      for (const id of this.trail) tile(id, "#eeb268", s * 0.42);
+      for (const id of this.visited) tile(id, "#326d89", s * 0.1);
+      for (const id of this.path) tile(id, "#ffdd87", s * 0.22);
       for (const id of m.entrances) tile(id, "#f6bd60", s * 0.14);
       for (const id of m.exits) {
-        tile(id, "#61ddba", s * 0.12);
-        ctx.fillStyle = "#10292a";
-        ctx.font = `bold ${s * 0.55}px system-ui`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(
-          "↗",
-          g.x + ((id % m.cols) + 0.5) * s,
-          g.y + (Math.floor(id / m.cols) + 0.5) * s,
-        );
+        const x = g.x + (id % m.cols) * s,
+          y = g.y + Math.floor(id / m.cols) * s;
+        ctx.fillStyle = "#65ffcb";
+        ctx.fillRect(x + 0.12 * s, y + 0.28 * s, 0.76 * s, 0.72 * s);
+        ctx.fillRect(x + 0.24 * s, y + 0.14 * s, 0.52 * s, 0.17 * s);
+        ctx.fillStyle = "#13445c";
+        ctx.fillRect(x + 0.26 * s, y + 0.36 * s, 0.48 * s, 0.64 * s);
+        ctx.fillStyle = "#fff4ba";
+        ctx.fillRect(x + 0.44 * s, y + 0.22 * s, 0.12 * s, 0.12 * s);
       }
       // Exponential interpolation makes the visual motion frame-rate independent.
       const alpha = 1 - Math.exp(-Math.min(time - this.last, 100) / 45);
@@ -103,18 +118,11 @@ export class Renderer {
         this.positions.set(p.id, prev);
         const x = g.x + (prev.x + 0.5) * s,
           y = g.y + (prev.y + 0.5) * s;
-        ctx.beginPath();
-        ctx.arc(x, y, s * (p.id === this.me ? 0.31 : 0.22), 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = p.id === this.me ? 12 : 3;
-        ctx.fill();
-        ctx.shadowBlur = 0;
         if (p.id === this.me) {
-          ctx.strokeStyle = "#ffedc5";
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
+          knight(ctx, x, y, Math.max(1, s / 10), "#ffd058");
           this.trail.add(p.pos);
+        } else {
+          knight(ctx, x, y, Math.max(0.6, s / 13), p.color);
         }
       }
       if (this.edit) {

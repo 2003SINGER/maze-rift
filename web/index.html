@@ -3,12 +3,38 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#10191f" />
+    <meta name="theme-color" content="#11112b" />
     <title>Maze Rift · 迷宫裂隙</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/style.css" />
   </head>
-  <body>
+  <body data-screen="home">
+    <canvas id="landscape" aria-hidden="true"></canvas>
+    <section id="home" aria-label="主菜单">
+      <div class="menu">
+        <h1>
+          <canvas
+            id="wordmark"
+            width="53"
+            height="9"
+            aria-label="Maze Rift"
+          ></canvas
+          >迷宫裂隙
+        </h1>
+        <div class="menu-items">
+          <select id="solo-size" aria-label="单人地图大小">
+            <option value="15">小地图 · 15 × 15</option>
+            <option value="21" selected>标准地图 · 21 × 21</option>
+            <option value="31">大地图 · 31 × 31</option>
+            <option value="41">超大地图 · 41 × 41</option>
+          </select>
+          <button id="solo">▶　单人闯关</button>
+          <button id="multi">联机竞速</button>
+          <button id="demo">算法工坊</button>
+        </div>
+        <button id="home-records" class="text-button">历史排行榜</button>
+      </div>
+    </section>
     <header class="topbar">
       <a class="brand" href="/" aria-label="Maze Rift 首页"
         ><span class="mark">↳</span
@@ -18,26 +44,17 @@
         ></a
       >
       <nav aria-label="模式">
-        <button id="race-tab" class="nav active">竞速场<span>01</span></button
+        <button id="race-tab" class="nav active">联机大厅<span>01</span></button
         ><button id="lab-tab" class="nav">算法工坊<span>02</span></button>
       </nav>
+      <button class="text-button" id="menu-back">主菜单</button>
       <span id="connection" class="connection">连接中</span>
     </header>
     <main>
-      <section class="heading">
-        <div>
-          <p class="eyebrow" id="eyebrow">FIND YOUR WAY. TOGETHER.</p>
-          <h1 id="heading">每个转角，都有可能。</h1>
-          <p id="subtitle">
-            走出迷宫，也走在朋友前面。随机地图，同一起点，公平竞速。
-          </p>
-        </div>
-        <div class="heading-number">↗<span>探索 / 竞速 / 算法</span></div>
-      </section>
       <div class="workspace">
         <aside class="panel setup" id="race-setup">
           <div class="panel-title">
-            <span>进入裂隙</span><small>LOBBY</small>
+            <span>联机大厅</span><small>LOBBY</small>
           </div>
           <label for="nickname">你的名字</label>
           <div class="input-action">
@@ -51,10 +68,10 @@
           </div>
           <label for="difficulty">地图规模</label
           ><select id="difficulty">
-            <option value="15">轻装出发 · 15 × 15</option>
-            <option value="21" selected>标准探索 · 21 × 21</option>
-            <option value="31">深处回响 · 31 × 31</option>
-            <option value="41">迷宫深潜 · 41 × 41</option>
+            <option value="15">小地图 · 15 × 15</option>
+            <option value="21" selected>标准地图 · 21 × 21</option>
+            <option value="31">大地图 · 31 × 31</option>
+            <option value="41">超大地图 · 41 × 41</option>
           </select>
           <label class="check"
             ><input id="private-room" type="checkbox" />仅通过房间码加入</label
@@ -176,7 +193,7 @@
         <section class="arena panel">
           <div class="arena-bar">
             <div>
-              <span id="arena-title">等待探索者</span
+              <span id="arena-title">地图预览</span
               ><span id="room-label" class="chip">SEED 42</span>
             </div>
             <div class="arena-actions">
@@ -187,24 +204,15 @@
           </div>
           <div class="canvas-wrap">
             <canvas id="maze" aria-label="迷宫地图" tabindex="0"></canvas>
-            <div id="overlay" class="overlay">
-              <div class="overlay-card">
-                <p class="eyebrow">THE WAY IS YOURS</p>
-                <h2>准备好迷路了吗？</h2>
-                <p>
-                  创建房间开始单人探索，<br />或者邀请朋友，看看谁先找到出口。
-                </p>
-                <button id="hero-play" class="button primary">
-                  开始探索 ↗
-                </button>
-              </div>
+            <div id="overlay" class="overlay hidden">
+              <div class="overlay-card"></div>
             </div>
           </div>
           <div class="arena-footer">
             <div class="legend">
-              <span><i class="dot gold"></i>你 / 入口</span
+              <span><i class="dot gold"></i>入口</span
               ><span><i class="dot mint"></i>出口</span
-              ><span><i class="dot violet"></i>探索轨迹</span>
+              ><span><i class="dot violet"></i>路径</span>
             </div>
             <span id="map-caption">随机 DFS 生成 · 每场一张新地图</span>
           </div>
@@ -241,7 +249,7 @@
           <section class="panel telemetry">
             <div class="panel-title">
               <span id="stats-heading">这一场</span
-              ><small id="phase">STANDBY</small>
+              ><small id="phase">待机</small>
             </div>
             <div class="timer" id="timer">00:00<span>.00</span></div>
             <div class="stats">
@@ -254,9 +262,7 @@
                 ><span id="rank-label">当前名次</span>
               </div>
             </div>
-            <div class="note" id="status-note">
-              找到薄荷色出口。你只需要勇敢向前。
-            </div>
+            <div class="note" id="status-note">使用方向键到达绿色出口。</div>
           </section>
           <section class="panel ranking" id="ranking-panel">
             <div class="panel-title">
