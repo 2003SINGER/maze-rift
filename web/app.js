@@ -19,7 +19,7 @@ let animation = null,
   reconnectTimer;
 const storedName =
   localStorage.getItem("rift-name") ||
-  `旅人${Math.floor(Math.random() * 900 + 100)}`;
+  `玩家${Math.floor(Math.random() * 900 + 100)}`;
 $("nickname").value = storedName;
 let toastTimer;
 function toast(text) {
@@ -134,7 +134,7 @@ function connect() {
       renderer.me = me;
       localStorage.setItem("rift-token", msg.token);
       localStorage.setItem("rift-name", $("nickname").value.trim());
-      $("connection").textContent = "已连接 · 实时";
+      $("connection").textContent = "已连接";
       $("connection").classList.add("online");
       const code = new URL(location.href).searchParams.get("room");
       if (code && !room) {
@@ -157,7 +157,7 @@ function connect() {
       $("room-label").textContent = solo
         ? `${msg.maze.cols} × ${msg.maze.rows}`
         : `房间 ${msg.code}`;
-      $("arena-title").textContent = solo ? "单人闯关" : "联机竞速";
+      $("arena-title").textContent = solo ? "单人游戏" : "联机竞速";
       $("map-caption").textContent =
         `${msg.maze.rows} × ${msg.maze.cols} · 随机 DFS`;
       hide("leave-room", false);
@@ -193,12 +193,12 @@ function connect() {
       $("status-note").textContent = p?.spectator
         ? "你正在观战，下一局可参与竞速。"
         : msg.phase === "waiting"
-          ? "点击准备。房主等所有人准备后开始。"
+          ? "全员准备后由房主开始。"
           : msg.phase === "finished"
-            ? "本场结束，成绩已保存。房主可以开启下一局。"
+            ? "成绩已保存。"
             : p?.finish_ms !== null
-              ? "已抵达出口，看看朋友们走到了哪里。"
-              : "排行按剩余最短距离更新，最终按抵达时间结算。";
+              ? "已完赛，等待其他玩家。"
+              : "按用时排名";
       renderPlayers(msg.players);
       if (msg.phase === "countdown")
         overlay(
@@ -212,10 +212,10 @@ function connect() {
       ) {
         $("overlay").dataset.revision = String(msg.revision);
         overlay(
-          p?.finish_ms !== null ? "你找到了出口。" : "倒计时结束",
+          p?.finish_ms !== null ? "通关" : "时间到",
           p?.finish_ms !== null
             ? `用时 ${(p.finish_ms / 1000).toFixed(2)} 秒 · ${p.steps} 步 · ${p.score} 分`
-            : "时间已到，下一次会更熟悉这张地图。",
+            : "未到达出口",
           "查看地图",
           () => hide("overlay"),
         );
@@ -236,7 +236,7 @@ function connect() {
       $("voice").disabled = true;
       $("players").replaceChildren();
       $("arena-title").textContent = "地图预览";
-      $("room-label").textContent = "SEED 42";
+      $("room-label").textContent = "种子 42";
       $("phase").textContent = "待机";
       $("steps").textContent = 0;
       $("rank").textContent = "—";
@@ -319,7 +319,7 @@ function renderRooms(rooms) {
   if (!rooms.length) {
     const p = document.createElement("p");
     p.className = "muted";
-    p.textContent = "暂时没有房间，创建第一场。";
+    p.textContent = "暂无开放房间";
     fragment.append(p);
   }
   $("rooms").replaceChildren(fragment);
@@ -557,7 +557,7 @@ async function generate() {
     result = null;
     animation = null;
     hide("overlay");
-    $("room-label").textContent = `SEED ${$("seed").value}`;
+    $("room-label").textContent = `种子 ${$("seed").value}`;
     $("map-caption").textContent =
       `${labMaze.rows} × ${labMaze.cols} · 随机 DFS`;
     $("steps").textContent = "0";
@@ -715,7 +715,7 @@ $("maze-file").onchange = async (e) => {
 async function switchMode(next, showLobby = true) {
   if (next === mode && document.body.dataset.screen !== "home") return;
   if (room && next === "lab")
-    return toast("请先离开竞速房间，再进入算法工坊。");
+    return toast("请先离开竞速房间，再进入寻路演示。");
   mode = next;
   if (showLobby) screen(next === "lab" ? "lab" : "lobby");
   hide("overlay");
@@ -734,22 +734,22 @@ async function switchMode(next, showLobby = true) {
   hide("analysis-panel", mode === "race");
   hide("social-panel", mode === "lab");
   hide("pause", mode === "race");
-  $("stats-heading").textContent = mode === "lab" ? "这次搜索" : "这一场";
-  $("steps-label").textContent = mode === "lab" ? "路径步数" : "移动步数";
+  $("stats-heading").textContent = mode === "lab" ? "统计" : "比赛";
+  $("steps-label").textContent = mode === "lab" ? "路径步数" : "步数";
   $("rank-label").textContent = mode === "lab" ? "已探索格数" : "当前名次";
   $("phase").textContent = mode === "lab" ? "搜索" : "待机";
   if (mode === "lab") {
-    $("status-note").textContent = "选好起终点和算法，点击演示。";
+    $("status-note").textContent = "蓝色为已访问的格子，金色为路径。";
     $("arena-title").textContent = "搜索回放";
     await generate();
   } else {
     animation = null;
     $("arena-title").textContent = "地图预览";
-    $("room-label").textContent = "SEED 42";
+    $("room-label").textContent = "种子 42";
     $("steps").textContent = "0";
     $("rank").textContent = "—";
     $("status-note").textContent = "使用方向键到达绿色出口。";
-    $("map-caption").textContent = "随机 DFS 生成 · 每场一张新地图";
+    $("map-caption").textContent = "21 × 31";
     if (showLobby) await preview();
   }
 }
@@ -795,8 +795,7 @@ $("records").onclick = async () => {
       row.append(name, meta);
       $("records-list").append(row);
     }
-    if (!records.length)
-      $("records-list").textContent = "第一场完赛之后，你的名字会出现在这里。";
+    if (!records.length) $("records-list").textContent = "暂无成绩";
     $("leaderboard").showModal();
   } catch (e) {
     toast(e.message);

@@ -22,30 +22,26 @@
           >迷宫裂隙
         </h1>
         <div class="menu-items">
-          <select id="solo-size" aria-label="单人地图大小">
-            <option value="15">小地图 · 15 × 15</option>
-            <option value="21" selected>标准地图 · 21 × 21</option>
-            <option value="31">大地图 · 31 × 31</option>
-            <option value="41">超大地图 · 41 × 41</option>
-          </select>
-          <button id="solo">▶　单人闯关</button>
+          <button id="solo">单人游戏</button>
           <button id="multi">联机竞速</button>
-          <button id="demo">算法工坊</button>
+          <button id="demo">寻路演示</button>
+          <button id="home-records">排行榜</button>
         </div>
-        <button id="home-records" class="text-button">历史排行榜</button>
+        <label class="size-choice"
+          >单人地图
+          <select id="solo-size">
+            <option value="15">15 × 15</option>
+            <option value="21" selected>21 × 21</option>
+            <option value="31">31 × 31</option>
+            <option value="41">41 × 41</option>
+          </select>
+        </label>
       </div>
     </section>
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Maze Rift 首页"
-        ><span class="mark">↳</span
-        ><span
-          >MAZE<span class="brand-light"> RIFT</span
-          ><small>迷宫裂隙</small></span
-        ></a
-      >
       <nav aria-label="模式">
-        <button id="race-tab" class="nav active">联机大厅<span>01</span></button
-        ><button id="lab-tab" class="nav">算法工坊<span>02</span></button>
+        <button id="race-tab" class="nav active">联机大厅</button
+        ><button id="lab-tab" class="nav">寻路演示</button>
       </nav>
       <button class="text-button" id="menu-back">主菜单</button>
       <span id="connection" class="connection">连接中</span>
@@ -54,7 +50,7 @@
       <div class="workspace">
         <aside class="panel setup" id="race-setup">
           <div class="panel-title">
-            <span>联机大厅</span><small>LOBBY</small>
+            <span>联机大厅</span>
           </div>
           <label for="nickname">你的名字</label>
           <div class="input-action">
@@ -76,11 +72,9 @@
           <label class="check"
             ><input id="private-room" type="checkbox" />仅通过房间码加入</label
           >
-          <button id="create-room" class="button primary wide">
-            创建房间 <span>↗</span>
-          </button>
+          <button id="create-room" class="button primary wide">创建房间</button>
           <button id="match" class="button wide">快速匹配</button>
-          <div class="divider"><span>或与朋友一起</span></div>
+          <div class="divider"><span>加入房间</span></div>
           <label for="room-code">六位房间码</label>
           <div class="input-action">
             <input
@@ -96,13 +90,13 @@
             ><button id="refresh" class="text-button">刷新</button>
           </div>
           <div id="rooms" class="rooms">
-            <p class="muted">暂时没有房间，创建第一场。</p>
+            <p class="muted">暂无开放房间</p>
           </div>
           <p class="footnote">每房间最多 100 人。比赛开始后加入会进入观战。</p>
         </aside>
         <aside class="panel setup hidden" id="lab-setup">
           <div class="panel-title">
-            <span>构造与求解</span><small>WORKSHOP</small>
+            <span>地图设置</span>
           </div>
           <div class="two-fields">
             <div>
@@ -149,9 +143,7 @@
               </select>
             </div>
           </div>
-          <button id="generate" class="button primary wide">
-            生成迷宫 <span>↻</span>
-          </button>
+          <button id="generate" class="button primary wide">生成迷宫</button>
           <div class="two-fields">
             <div>
               <label for="start-gate">入口</label
@@ -164,14 +156,12 @@
           </div>
           <label for="algorithm">搜索算法</label
           ><select id="algorithm">
-            <option value="bfs">BFS · 最短路径</option>
-            <option value="dfs">DFS · 深度探索</option>
+            <option value="bfs">BFS · 广度优先</option>
+            <option value="dfs">DFS · 深度优先</option>
             <option value="astar">A* · 启发式最短路径</option>
             <option value="all">回溯 · 枚举简单路径</option>
           </select>
-          <button id="solve" class="button wide">
-            演示搜索 <span>▷</span>
-          </button>
+          <button id="solve" class="button wide">演示搜索</button>
           <label for="speed"
             >动画速度 <span id="speed-label">40 格 / 秒</span></label
           ><input id="speed" type="range" min="5" max="200" value="40" />
@@ -194,7 +184,7 @@
           <div class="arena-bar">
             <div>
               <span id="arena-title">地图预览</span
-              ><span id="room-label" class="chip">SEED 42</span>
+              ><span id="room-label" class="chip">种子 42</span>
             </div>
             <div class="arena-actions">
               <button id="copy-room" class="text-button hidden">复制邀请</button
@@ -214,7 +204,7 @@
               ><span><i class="dot mint"></i>出口</span
               ><span><i class="dot violet"></i>路径</span>
             </div>
-            <span id="map-caption">随机 DFS 生成 · 每场一张新地图</span>
+            <span id="map-caption">21 × 31</span>
           </div>
           <div class="controls">
             <span
@@ -248,14 +238,12 @@
         <aside class="right-column">
           <section class="panel telemetry">
             <div class="panel-title">
-              <span id="stats-heading">这一场</span
-              ><small id="phase">待机</small>
+              <span id="stats-heading">比赛</span><small id="phase">待机</small>
             </div>
             <div class="timer" id="timer">00:00<span>.00</span></div>
             <div class="stats">
               <div>
-                <strong id="steps">0</strong
-                ><span id="steps-label">移动步数</span>
+                <strong id="steps">0</strong><span id="steps-label">步数</span>
               </div>
               <div>
                 <strong id="rank">—</strong
@@ -266,24 +254,20 @@
           </section>
           <section class="panel ranking" id="ranking-panel">
             <div class="panel-title">
-              <span>同场探索者</span><small id="player-count">0 / 100</small>
+              <span>玩家</span><small id="player-count">0 / 100</small>
             </div>
-            <div id="players"><p class="muted">一个人探索也很有趣。</p></div>
+            <div id="players"><p class="muted"></p></div>
           </section>
           <section class="panel analysis hidden" id="analysis-panel">
             <div class="panel-title">
-              <span>算法观察</span><small>INSIGHTS</small>
+              <span>搜索结果</span>
             </div>
-            <p id="analysis-text">
-              BFS
-              使用队列逐层扩展，在无权图中保证最短路径。试试生成一张带环的迷宫，再比较
-              DFS 与 BFS。
-            </p>
+            <p id="analysis-text">选择算法后点击「演示搜索」。</p>
             <dl id="analysis-data"></dl>
           </section>
           <section class="panel social" id="social-panel">
             <div class="panel-title">
-              <span>队伍频道</span><small>COMMS</small>
+              <span>聊天</span>
             </div>
             <div class="voice-row">
               <select id="voice-channel" aria-label="语音小队">
@@ -299,7 +283,7 @@
               语音需麦克风权限；每小队最多 8 人。
             </p>
             <div id="chat-log" class="chat-log" aria-live="polite">
-              <p class="muted">和朋友聊两句。</p>
+              <p class="muted"></p>
             </div>
             <form id="chat-form" class="input-action">
               <input
@@ -313,14 +297,12 @@
         </aside>
       </div>
       <section class="bottom-strip">
-        <span><i class="dot mint"></i> C++ 算法驱动</span
-        ><span>随机地图 · 服务端判定 · 实时竞速</span
-        ><button id="records" class="text-button">查看历史榜单 ↗</button>
+        <button id="records" class="text-button">排行榜</button>
       </section>
     </main>
     <dialog id="leaderboard">
       <div class="panel-title">
-        <span>探索者榜单</span
+        <span>排行榜</span
         ><button id="close-records" class="text-button">关闭 ×</button>
       </div>
       <div id="records-list"></div>

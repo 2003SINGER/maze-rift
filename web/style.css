@@ -52,37 +52,6 @@ canvas:focus-visible {
   align-items: center;
   gap: 60px;
 }
-.brand {
-  text-decoration: none;
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  letter-spacing: 2px;
-  font-weight: 800;
-  font-size: 19px;
-}
-.brand-light {
-  font-weight: 400;
-}
-.brand small {
-  display: block;
-  font-weight: 400;
-  font-size: 10px;
-  letter-spacing: 4px;
-  color: var(--muted);
-  margin-top: 5px;
-}
-.mark {
-  font-size: 32px;
-  background: var(--gold);
-  color: var(--bg);
-  width: 43px;
-  height: 43px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-}
 nav {
   display: flex;
   gap: 28px;
@@ -95,11 +64,6 @@ nav {
   border-bottom: 2px solid transparent;
   padding: 0 8px;
   font-size: 14px;
-}
-.nav span {
-  font-size: 9px;
-  margin-left: 14px;
-  opacity: 0.55;
 }
 .nav.active {
   color: var(--gold);
@@ -688,26 +652,12 @@ dialog::backdrop {
     padding: 0 18px;
     gap: 20px;
   }
-  .brand {
-    font-size: 15px;
-  }
-  .brand small {
-    font-size: 8px;
-  }
-  .mark {
-    width: 33px;
-    height: 33px;
-    font-size: 25px;
-  }
   nav {
     gap: 8px;
   }
   .nav {
     font-size: 12px;
     padding: 0 3px;
-  }
-  .nav span {
-    display: none;
   }
   .connection {
     font-size: 9px;
@@ -851,7 +801,7 @@ body.solo .telemetry {
   padding: 8px 18px;
 }
 body.solo :is(.arena, .telemetry) {
-  width: min(100%, max(460px, calc(100svh - 220px)));
+  width: min(100%, max(460px, calc(100svh - 155px)));
 }
 body.solo
   :is(
@@ -880,7 +830,7 @@ body.solo .stats strong {
   font-size: 19px;
 }
 body.solo .arena-bar {
-  height: 34px;
+  display: none;
 }
 body.solo .controls {
   padding: 10px 16px;
@@ -899,7 +849,9 @@ body.solo main {
   padding-top: 10px;
 }
 body.solo .topbar {
-  height: 50px;
+  background: transparent;
+  border: 0;
+  height: 40px;
 }
 body[data-screen="home"] {
   background: #11112b;
@@ -907,9 +859,27 @@ body[data-screen="home"] {
 body[data-screen="home"] #home {
   z-index: 1;
 }
-body.solo .arena,
+body.solo .telemetry,
+body.solo .arena {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
 body.solo .telemetry {
-  border-color: #7469a7;
+  padding: 0 4px;
+  text-shadow: 0 2px 4px #100e27;
+}
+body.solo .controls {
+  border: 0;
+  justify-content: center;
+  color: #eee;
+}
+#menu-back {
+  font-size: 14px;
+  color: #fff3d8;
+}
+body[data-screen="lab"] .bottom-strip {
+  display: none;
 }
 
 #home::before {
@@ -941,49 +911,54 @@ body.solo .telemetry {
 }
 .menu-items {
   display: grid;
-  margin: clamp(20px, 6vh, 60px) auto 0;
-  width: min(100%, 300px);
-  gap: 12px;
+  margin: clamp(18px, 5vh, 48px) auto 0;
+  justify-items: center;
 }
-.menu-items button,
-.menu-items select {
+.menu-items button {
+  position: relative;
   min-height: 46px;
-  font-weight: bold;
-  font-size: 16px;
-  border: 2px solid #9587cb;
-  background: #24204b;
-  color: #fff3d8;
-  border-radius: 0;
-  box-shadow:
-    inset 0 -4px #171434,
-    0 3px #100e24;
+  min-width: 8em;
+  color: #fff5df;
+  font:
+    bold 20px system-ui,
+    sans-serif;
+  letter-spacing: 0.1em;
+  border: none;
+  background: none;
+  text-shadow:
+    0 2px #17122a,
+    0 0 8px #17122a;
 }
-.menu-items button:hover,
-.menu-items button:focus-visible {
-  border-color: #ffdc87;
-  transform: translateY(-2px);
+.menu-items button:is(:hover, :focus-visible),
+.menu-items:not(:has(button:hover, button:focus-visible)) #solo {
+  color: #ffda7c;
 }
-.menu-items #solo {
-  background: #ffd278;
-  color: #291a39;
-  border-color: #fff3bf;
-  box-shadow:
-    inset 0 -4px #d27a45,
-    0 3px #100e24;
+.menu-items button:is(:hover, :focus-visible)::before,
+.menu-items:not(:has(button:hover, button:focus-visible)) #solo::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 6px);
+  left: 8px;
+  border: 6px solid transparent;
+  border-left: 9px solid currentColor;
 }
-.menu-items select {
-  text-align: center;
+.size-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: #ede4fc;
   font-size: 14px;
+  text-shadow: 0 1px 3px #11112b;
 }
-.menu-items label {
-  margin: 0;
-  color: #fff3d8;
-}
-#home-records {
-  font-size: 13px;
-  color: #ffdf9c;
-  margin-top: 22px;
-  text-shadow: 0 2px #190f32;
+.size-choice select {
+  width: auto;
+  padding: 3px 5px;
+  height: 34px;
+  border: 0;
+  background: #12102c99;
+  color: inherit;
+  font: inherit;
 }
 .topbar {
   height: 64px;
@@ -1081,13 +1056,8 @@ body.solo .stats div + div {
     padding: 0 10px;
     gap: 10px;
   }
-  .brand small,
-  .brand .mark,
   .connection {
     display: none;
-  }
-  .brand {
-    font-size: 12px;
   }
   main {
     padding: 10px;
