@@ -17,7 +17,7 @@ void valid_path(const rift::Maze &m, const std::vector<int> &path, int s, int e)
         CHECK(seen.insert(path[i]).second);
         if (i) {
             int a = path[i - 1], b = path[i];
-            CHECK(std::abs(a / m.cols - b / m.cols) + std::abs(a % m.cols - b % m.cols) == 1);
+            CHECK(std::abs(a / m.width() - b / m.width()) + std::abs(a % m.width() - b % m.width()) == 1);
         }
     }
 }
@@ -28,34 +28,42 @@ int main() {
                 auto m = rift::Maze::generate(21, 31, seed, braid, 3);
                 CHECK(m.json() == rift::Maze::generate(21, 31, seed, braid, 3).json());
                 CHECK(rift::Maze::parse(m.text()).json() == m.json());
-                auto reach = rift::solve(m, m.entrances[0], m.exits[0], "bfs");
-                for (int s : m.entrances)
-                    for (int e : m.exits) {
+                auto reach = rift::solve(m, m.starts()[0], m.goals()[0], "bfs");
+                for (int s : m.starts())
+                    for (int e : m.goals()) {
                         auto bfs = rift::solve(m, s, e, "bfs"),
                              astar = rift::solve(m, s, e, "astar"),
                              dfs = rift::solve(m, s, e, "dfs");
-                        valid_path(m, bfs.path, s, e);
-                        valid_path(m, astar.path, s, e);
-                        valid_path(m, dfs.path, s, e);
-                        CHECK(bfs.path.size() == astar.path.size());
+                        valid_path(m, bfs.route(), s, e);
+                        valid_path(m, astar.route(), s, e);
+                        valid_path(m, dfs.route(), s, e);
+                        CHECK(bfs.route().size() == astar.route().size());
                     }
                 if (!braid) {
-                    auto p = rift::all_paths(m, m.entrances[0], m.exits[0]);
-                    CHECK(p.complete);
-                    CHECK(p.paths.size() == 1);
+                    auto p = rift::all_paths(m, m.starts()[0], m.goals()[0]);
+                    CHECK(p.isComplete());
+                    CHECK(p.routes().size() == 1);
                 }
             }
         auto loop = rift::Maze::parse("S00\n010\n00E\n");
+        auto original = loop.json();
+        auto first = rift::solve(loop, 0, 8, "bfs");
+        CHECK(first.route() == std::vector<int>({0, 1, 2, 5, 8}));
+        CHECK(rift::solve(loop, 0, 8, "dfs").route() == std::vector<int>({0, 3, 6, 7, 8}));
+        CHECK(rift::solve(loop, 0, 8, "astar").route().size() == first.route().size());
+        CHECK(!rift::all_paths(loop, 0, 8, 10, 2).isComplete());
+        CHECK(rift::solve(loop, 0, 8, "bfs").expansionOrder() == first.expansionOrder());
+        CHECK(loop.json() == original);
         auto p = rift::all_paths(loop, 0, 8);
-        CHECK(p.complete);
-        CHECK(p.paths.size() == 2);
-        for (auto &path : p.paths)
+        CHECK(p.isComplete());
+        CHECK(p.routes().size() == 2);
+        for (auto &path : p.routes())
             valid_path(loop, path, 0, 8);
-        CHECK(!rift::all_paths(loop, 0, 8, 1).complete);
+        CHECK(!rift::all_paths(loop, 0, 8, 1).isComplete());
         auto blocked = rift::Maze::parse("S1E\n");
-        CHECK(rift::solve(blocked, 0, 2, "bfs").path.empty());
-        CHECK(rift::all_paths(blocked, 0, 2).paths.empty());
-        CHECK(rift::solve(loop, 0, 0, "astar").path.size() == 1);
+        CHECK(rift::solve(blocked, 0, 2, "bfs").route().empty());
+        CHECK(rift::all_paths(blocked, 0, 2).routes().empty());
+        CHECK(rift::solve(loop, 0, 0, "astar").route().size() == 1);
         for (auto text : {"", "111", "S0\n00E", "SxE"}) {
             bool rejected = false;
             try {

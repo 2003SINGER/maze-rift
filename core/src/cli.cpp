@@ -16,17 +16,17 @@ int main(int argc, char **argv) {
         auto m = rift::Maze::parse(text.str());
         std::string algo = argc > 2 ? argv[2] : "bfs";
         if (algo == "all")
-            std::cout << rift::all_paths(m, m.entrances[0], m.exits[0]).json() << '\n';
+            std::cout << rift::all_paths(m, m.starts()[0], m.goals()[0]).json() << '\n';
         else {
-            auto s = rift::solve(m, m.entrances[0], m.exits[0], algo);
+            auto s = rift::solve(m, m.starts()[0], m.goals()[0], algo);
             auto display = m.text();
-            for (int id : s.path) {
-                auto index = id + id / m.cols;
+            for (int id : s.route()) {
+                auto index = id + id / m.width();
                 if (display[index] == '0')
                     display[index] = '*';
             }
             std::cout << display << s.json() << '\n';
-            if (s.path.empty())
+            if (s.route().empty())
                 return 2;
         }
     } catch (const std::exception &e) {
