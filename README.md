@@ -2,7 +2,7 @@
 
 单人走迷宫、多人计时竞速，也可以在同一张地图上比较 DFS、BFS 和 A* 的搜索顺序。
 
-![像素主菜单](docs/screenshots/home.jpg)
+![主菜单](docs/screenshots/home.jpg)
 
 ## 玩起来
 
@@ -16,9 +16,9 @@ bash scripts/run.sh
 
 打开 **http://127.0.0.1:8765**。
 
-- **单人游戏**：选地图尺寸，倒计时后用 WASD、方向键或触屏方向按钮移动，走到绿色门。按「再来一局」重试同一张地图，回主菜单可以换图。单人也需要启动本地服务。
+- **单人游戏**：选地图尺寸，倒计时后用 WASD、方向键或触屏方向按钮移动，控制红色三角走到出口 E。按「再来一局」重试同一张地图，回主菜单可以换图。单人也需要启动本地服务。
 - **联机竞速**：创建房间或快速匹配。把邀请链接发给能访问该服务的朋友，所有人准备后由房主开始。
-- **寻路演示**：用相同种子生成地图，选择起终点和算法，观察蓝色搜索轨迹与金色路线。
+- **寻路演示**：用相同种子生成地图，选择起终点和算法，观察浅灰色访问区域和黑点标出的路线。
 
 ![单人游戏](docs/screenshots/race.jpg)
 
@@ -71,8 +71,7 @@ server/native.py      ctypes 桥接；集中处理 C++ 内存归还
 server/game.py        玩家、房间、移动、计分、排名
 server/app.py         HTTP / WebSocket、协议分发、20 Hz 同步
 server/storage.py     SQLite 身份 / 配置 / 战绩
-web/scene.js          像素夜景、字标与骑士绘制
-web/renderer.js       Canvas 地图和插值动画
+web/renderer.js       Canvas 地图与玩家方向
 web/app.js            页面交互、输入、搜索回放
 web/voice.js          WebRTC 语音与连接生命周期
 examples/             文件输入与异常地图
@@ -81,8 +80,7 @@ scripts/              启动、百人负载测试
 docs/                 结构、协议、验收、部署、课程/AI 说明
 ```
 
-想改算法，从 `core/include/maze.hpp` 开始；想加玩法，从 `server/game.py` 开始；想改视觉，从 `web/scene.js          像素夜景、字标与骑士绘制
-web/renderer.js` 和 `web/style.css` 开始。详见 [架构与数据流](docs/architecture.md) 和 [协作指南](CONTRIBUTING.md)。
+想改算法，从 `core/include/maze.hpp` 开始；想加玩法，从 `server/game.py` 开始；想改视觉，从 `web/renderer.js` 和 `web/style.css` 开始。详见 [架构与数据流](docs/architecture.md) 和 [协作指南](CONTRIBUTING.md)。
 
 ## 运行检查
 

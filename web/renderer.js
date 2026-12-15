@@ -1,4 +1,3 @@
-import { knight } from "./scene.js";
 // Rendering consumes state; it never decides movement or victory.
 export class Renderer {
   constructor(canvas) {
@@ -10,12 +9,10 @@ export class Renderer {
     this.visited = [];
     this.path = [];
     this.positions = new Map();
-    this.trail = new Set();
-    this.last = performance.now();
     this.lab = false;
     this.edit = false;
     new ResizeObserver(() => this.resize()).observe(canvas);
-    requestAnimationFrame((t) => this.draw(t));
+    requestAnimationFrame(() => this.draw());
   }
   resize() {
     const box = this.canvas.getBoundingClientRect(),
@@ -27,7 +24,6 @@ export class Renderer {
   setMaze(maze) {
     this.maze = maze;
     this.positions.clear();
-    this.trail.clear();
     this.visited = [];
     this.path = [];
   }
@@ -53,85 +49,81 @@ export class Renderer {
       ? r * this.maze.cols + c
       : -1;
   }
-  draw(time) {
+  draw() {
     const ctx = this.ctx,
       box = this.canvas.getBoundingClientRect();
     ctx.clearRect(0, 0, box.width, box.height);
-    ctx.fillStyle = "#14132f";
-    ctx.fillRect(0, 0, box.width, box.height);
     if (this.maze && box.width) {
       const m = this.maze,
         g = this.geometry(),
         s = g.size;
-      const tile = (id, color, inset = 0) => {
-        ctx.fillStyle = color;
+      const x = (id) => g.x + ((id % m.cols) + 0.5) * s;
+      const y = (id) => g.y + (Math.floor(id / m.cols) + 0.5) * s;
+      function square(id, size) {
+        const left = x(id) - size / 2,
+          top = y(id) - size / 2;
         ctx.fillRect(
-          g.x + (id % m.cols) * s + inset,
-          g.y + Math.floor(id / m.cols) * s + inset,
-          s - inset * 2 + 0.4,
-          s - inset * 2 + 0.4,
+          Math.round(left),
+          Math.round(top),
+          Math.round(left + size) - Math.round(left),
+          Math.round(top + size) - Math.round(top),
         );
-      };
-      ctx.fillStyle = "#100e27";
-      ctx.fillRect(g.x, g.y, m.cols * s, m.rows * s);
-      for (let id = 0; id < m.cells.length; id++) {
-        if (!m.cells[id]) continue;
-        const left = g.x + (id % m.cols) * s;
-        const top = g.y + Math.floor(id / m.cols) * s;
-        tile(id, "#343264");
-        const ledge = m.cells[id + m.cols] ? 0 : s * 0.24;
-        ctx.fillStyle = id % 7 ? "#6963a5" : "#766eb2";
-        ctx.fillRect(left, top, s + 0.4, s - ledge + 0.3);
-        if (!m.cells[id - m.cols]) {
-          ctx.fillStyle = "#aaa1e2";
-          ctx.fillRect(left, top, s + 0.4, Math.max(1, s * 0.09));
-        }
-        if (s > 10 && id % 3 === 1) {
-          ctx.fillStyle = "#534e90";
-          ctx.fillRect(left + s * 0.24, top + s * 0.38, s * 0.26, s * 0.12);
+      }
+      ctx.fillStyle = "#222";
+      for (let id = 0; id < m.cells.length; id++)
+        if (m.cells[id]) square(id, s);
+      ctx.fillStyle = "#ddd";
+      for (const id of this.visited) square(id, s);
+      ctx.fillStyle = "#111";
+      for (const id of this.path) square(id, Math.max(2, s * 0.27));
+      ctx.font = "bold " + Math.max(7, s * 0.73) + "px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const [ids, label] of [
+        [m.entrances, "S"],
+        [m.exits, "E"],
+      ]) {
+        for (const id of ids) {
+          ctx.fillStyle = "white";
+          square(id, s);
+          ctx.fillStyle = "#111";
+          ctx.fillText(label, x(id), y(id));
         }
       }
-      for (const id of this.trail) tile(id, "#eeb268", s * 0.42);
-      for (const id of this.visited) tile(id, "#326d89", s * 0.1);
-      for (const id of this.path) tile(id, "#ffdd87", s * 0.22);
-      for (const id of m.entrances) tile(id, "#f6bd60", s * 0.14);
-      for (const id of m.exits) {
-        const x = g.x + (id % m.cols) * s,
-          y = g.y + Math.floor(id / m.cols) * s;
-        ctx.fillStyle = "#65ffcb";
-        ctx.fillRect(x + 0.12 * s, y + 0.28 * s, 0.76 * s, 0.72 * s);
-        ctx.fillRect(x + 0.24 * s, y + 0.14 * s, 0.52 * s, 0.17 * s);
-        ctx.fillStyle = "#13445c";
-        ctx.fillRect(x + 0.26 * s, y + 0.36 * s, 0.48 * s, 0.64 * s);
-        ctx.fillStyle = "#fff4ba";
-        ctx.fillRect(x + 0.44 * s, y + 0.22 * s, 0.12 * s, 0.12 * s);
-      }
-      // Exponential interpolation makes the visual motion frame-rate independent.
-      const alpha = 1 - Math.exp(-Math.min(time - this.last, 100) / 45);
+
+      // Use confirmed cell changes so a blocked move never turns the arrow.
       for (const p of [...this.players].sort(
         (a, b) => (a.id === this.me) - (b.id === this.me),
       )) {
-        const target = { x: p.pos % m.cols, y: Math.floor(p.pos / m.cols) };
-        const prev = this.positions.get(p.id) || target;
-        prev.x += (target.x - prev.x) * alpha;
-        prev.y += (target.y - prev.y) * alpha;
-        this.positions.set(p.id, prev);
-        const x = g.x + (prev.x + 0.5) * s,
-          y = g.y + (prev.y + 0.5) * s;
+        const prev = this.positions.get(p.id);
+        let angle = prev?.angle ?? Math.PI / 2;
+        if (prev && prev.id !== p.pos)
+          angle = Math.atan2(y(p.pos) - y(prev.id), x(p.pos) - x(prev.id));
+        this.positions.set(p.id, { id: p.pos, angle });
+        ctx.save();
+        ctx.translate(x(p.pos), y(p.pos));
+        ctx.fillStyle = "white";
+        ctx.fillRect(-s * 0.48, -s * 0.48, s * 0.96, s * 0.96);
+        ctx.beginPath();
         if (p.id === this.me) {
-          knight(ctx, x, y, Math.max(1, s / 10), "#ffd058");
-          this.trail.add(p.pos);
+          ctx.rotate(angle);
+          ctx.fillStyle = "#c00";
+          ctx.moveTo(s * 0.44, 0);
+          ctx.lineTo(-s * 0.33, -s * 0.34);
+          ctx.lineTo(-s * 0.33, s * 0.34);
         } else {
-          knight(ctx, x, y, Math.max(0.6, s / 13), p.color);
+          ctx.fillStyle = "#555";
+          ctx.arc(0, 0, s * 0.26, 0, Math.PI * 2);
         }
+        ctx.fill();
+        ctx.restore();
       }
       if (this.edit) {
-        ctx.strokeStyle = "#61ddba";
+        ctx.strokeStyle = "#555";
         ctx.lineWidth = 1;
         ctx.strokeRect(g.x - 4, g.y - 4, m.cols * s + 8, m.rows * s + 8);
       }
     }
-    this.last = time;
-    requestAnimationFrame((t) => this.draw(t));
+    requestAnimationFrame(() => this.draw());
   }
 }

@@ -1,4 +1,3 @@
-import { NightScene, wordmark } from "./scene.js";
 import { Renderer } from "./renderer.js";
 import { Voice } from "./voice.js";
 const $ = (id) => document.getElementById(id),
@@ -32,8 +31,6 @@ function send(data) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data));
   else toast("连接尚未建立，请稍等。");
 }
-const landscape = new NightScene($("landscape"));
-wordmark($("wordmark"));
 let solo = false;
 let returnHome = false;
 
@@ -45,7 +42,6 @@ function screen(name) {
     keys.clear();
   }
   document.body.classList.toggle("solo", solo);
-  if (name === "home" || solo) landscape.paint();
 }
 
 $("solo").onclick = () => {
@@ -232,7 +228,7 @@ function connect() {
       $("start").disabled = true;
       $("ready").textContent = "准备";
       $("start").textContent = "开始比赛";
-      $("status-note").textContent = "使用方向键到达绿色出口。";
+      $("status-note").textContent = "用方向键走到 E。";
       $("voice").disabled = true;
       $("players").replaceChildren();
       $("arena-title").textContent = "地图预览";
@@ -276,9 +272,6 @@ function renderPlayers(players) {
     const place = document.createElement("span");
     place.className = "place";
     place.textContent = String(p.rank).padStart(2, "0");
-    const dot = document.createElement("i");
-    dot.className = "dot";
-    dot.style.background = p.color;
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = p.name + (p.id === me ? " · 你" : "");
@@ -293,7 +286,7 @@ function renderPlayers(players) {
             ? "准备 ✓"
             : "等待"
           : `${p.distance} 格`;
-    row.append(place, dot, name, meta);
+    row.append(place, name, meta);
     if (p.voice) {
       const mic = document.createElement("span");
       mic.textContent = "◉";
@@ -616,7 +609,7 @@ function analysis(data, algorithm) {
     algorithm === "all" && !data.result.complete
       ? "达到 1000 条路径或 100000 次扩展预算。当前结果不是全路径，最短/最长仅针对已找到的路径。"
       : data.result.path?.length || paths.length
-        ? "蓝色为已搜索的格子，金色为最终路径。"
+        ? "浅灰表示已访问，黑点表示路径。"
         : "没有可行路径。试试调整墙壁或选择其他出入口。";
 }
 async function solve() {
@@ -739,7 +732,7 @@ async function switchMode(next, showLobby = true) {
   $("rank-label").textContent = mode === "lab" ? "已探索格数" : "当前名次";
   $("phase").textContent = mode === "lab" ? "搜索" : "待机";
   if (mode === "lab") {
-    $("status-note").textContent = "蓝色为已访问的格子，金色为路径。";
+    $("status-note").textContent = "浅灰表示已访问，黑点表示路径。";
     $("arena-title").textContent = "搜索回放";
     await generate();
   } else {
@@ -748,7 +741,7 @@ async function switchMode(next, showLobby = true) {
     $("room-label").textContent = "种子 42";
     $("steps").textContent = "0";
     $("rank").textContent = "—";
-    $("status-note").textContent = "使用方向键到达绿色出口。";
+    $("status-note").textContent = "用方向键走到 E。";
     $("map-caption").textContent = "21 × 31";
     if (showLobby) await preview();
   }
